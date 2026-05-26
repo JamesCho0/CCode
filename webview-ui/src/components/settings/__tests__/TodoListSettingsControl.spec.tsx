@@ -31,6 +31,15 @@ vi.mock("@vscode/webview-ui-toolkit/react", () => ({
 	),
 }))
 
+// Mock StandardTooltip
+vi.mock("@/components/ui", () => ({
+	StandardTooltip: ({ children, content }: any) => (
+		<div data-testid="standard-tooltip" title={content}>
+			{children}
+		</div>
+	),
+}))
+
 describe("TodoListSettingsControl", () => {
 	it("renders with default props", () => {
 		const onChange = vi.fn()
@@ -38,12 +47,16 @@ describe("TodoListSettingsControl", () => {
 
 		const checkbox = screen.getByRole("checkbox")
 		const label = screen.getByText("Enable todo list tool")
-		const description = screen.getByText(/When enabled, Roo can create and manage todo lists/)
+		const tooltip = screen.getByTestId("standard-tooltip")
 
 		expect(checkbox).toBeInTheDocument()
 		expect(checkbox).toBeChecked() // Default is true
 		expect(label).toBeInTheDocument()
-		expect(description).toBeInTheDocument()
+		expect(tooltip).toBeInTheDocument()
+		expect(tooltip).toHaveAttribute(
+			"title",
+			"When enabled, Roo can create and manage todo lists to track task progress. This helps organize complex tasks into manageable steps.",
+		)
 	})
 
 	it("renders with todoListEnabled set to false", () => {

@@ -609,15 +609,15 @@ describe("FileRestrictionError", () => {
 			const debugMode = modes.find((mode) => mode.slug === "debug")
 			expect(debugMode).toBeDefined()
 			expect(debugMode).toMatchObject({
-				slug: "debug",
-				name: "🪲 Debug",
-				roleDefinition:
-					"You are Roo, an expert software debugger specializing in systematic problem diagnosis and resolution.",
-				groups: ["read", "edit", "command", "mcp"],
-			})
-			expect(debugMode?.customInstructions).toContain(
-				"Reflect on 5-7 different possible sources of the problem, distill those down to 1-2 most likely sources, and then add logs to validate your assumptions. Explicitly ask the user to confirm the diagnosis before fixing the problem.",
-			)
+					slug: "debug",
+					name: "🐛 Debug",
+					roleDefinition:
+						"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
+					groups: ["read", "edit", "command", "mcp"],
+				})
+				expect(debugMode?.customInstructions).toContain(
+					"Reflect on 3-5 different possible sources of the problem, distill those down to 1-2 most likely sources, and then add logs to validate your assumptions. Explicitly ask the user to confirm the diagnosis before fixing the problem.",
+				)
 		})
 	})
 
@@ -630,11 +630,11 @@ describe("FileRestrictionError", () => {
 		it("returns base mode when no overrides exist", async () => {
 			const result = await getFullModeDetails("debug")
 			expect(result).toMatchObject({
-				slug: "debug",
-				name: "🪲 Debug",
-				roleDefinition:
-					"You are Roo, an expert software debugger specializing in systematic problem diagnosis and resolution.",
-			})
+					slug: "debug",
+					name: "🐛 Debug",
+					roleDefinition:
+						"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
+				})
 		})
 
 		it("applies custom mode overrides", async () => {

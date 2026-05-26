@@ -1,6 +1,7 @@
 import { Fzf } from "fzf"
 
-import type { ModeConfig, Command } from "@roo-code/types"
+import type { ModeConfig, Command, Language } from "@roo-code/types"
+import { getDefaultModes } from "@roo-code/types"
 
 import { mentionRegex } from "@roo/context-mentions"
 
@@ -8,9 +9,17 @@ import { escapeSpaces } from "./path-mentions"
 
 /**
  * Gets the description for a mode, prioritizing description > whenToUse > roleDefinition
- * and taking only the first line
+ * and taking only the first line. For built-in modes, uses the language-aware default.
  */
-function getModeDescription(mode: ModeConfig): string {
+function getModeDescription(mode: ModeConfig, language?: Language): string {
+	// For built-in modes, try to get the language-aware description
+	if (language) {
+		const langModes = getDefaultModes(language)
+		const langMode = langModes.find((m) => m.slug === mode.slug)
+		if (langMode) {
+			return (langMode.description || langMode.whenToUse || langMode.roleDefinition).split("\n")[0]
+		}
+	}
 	return (mode.description || mode.whenToUse || mode.roleDefinition).split("\n")[0]
 }
 
@@ -128,6 +137,7 @@ export function getContextMenuOptions(
 	dynamicSearchResults: SearchResult[] = [],
 	modes?: ModeConfig[],
 	commands?: Command[],
+	language?: Language,
 ): ContextMenuQueryItem[] {
 	// Handle slash commands for modes and commands
 	// Only process as slash command if the query itself starts with "/" (meaning we're typing a slash command)
@@ -193,13 +203,13 @@ export function getContextMenuOptions(
 						type: ContextMenuOptionType.Mode,
 						value: result.item.original.slug,
 						slashCommand: `/${result.item.original.slug}`,
-						description: getModeDescription(result.item.original),
+						description: getModeDescription(result.item.original, language),
 					}))
 				: modes.map((mode) => ({
 						type: ContextMenuOptionType.Mode,
 						value: mode.slug,
 						slashCommand: `/${mode.slug}`,
-						description: getModeDescription(mode),
+						description: getModeDescription(mode, language),
 					}))
 
 			if (matchingModes.length > 0) {

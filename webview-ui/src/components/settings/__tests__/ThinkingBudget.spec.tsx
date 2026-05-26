@@ -35,15 +35,6 @@ vi.mock("@/components/ui", () => ({
 
 vi.mock("@/components/ui/hooks/useSelectedModel", () => ({
 	useSelectedModel: (apiConfiguration: any) => {
-		// Return the model ID based on apiConfiguration for testing
-		// For Gemini tests, check if apiProvider is gemini and use apiModelId
-		if (apiConfiguration?.apiProvider === "gemini") {
-			return {
-				id: apiConfiguration?.apiModelId || "gemini-2.0-flash-exp",
-				provider: "gemini",
-				info: undefined,
-			}
-		}
 		return {
 			id: apiConfiguration?.apiModelId || "claude-3-5-sonnet-20241022",
 			provider: apiConfiguration?.apiProvider || "anthropic",
@@ -162,38 +153,6 @@ describe("ThinkingBudget", () => {
 
 		const sliders = screen.getAllByTestId("slider")
 		expect(sliders[1].getAttribute("min")).toBe("1024")
-	})
-
-	it("should use min thinking tokens of 128 for Gemini 2.5 Pro models", () => {
-		render(
-			<ThinkingBudget
-				{...defaultProps}
-				apiConfiguration={{
-					modelMaxTokens: 10000,
-					apiProvider: "gemini",
-					apiModelId: "gemini-2.5-pro-002",
-				}}
-			/>,
-		)
-
-		const sliders = screen.getAllByTestId("slider")
-		expect(sliders[1].getAttribute("min")).toBe("128")
-	})
-
-	it("should use step of 128 for Gemini 2.5 Pro models", () => {
-		render(
-			<ThinkingBudget
-				{...defaultProps}
-				apiConfiguration={{
-					modelMaxTokens: 10000,
-					apiProvider: "gemini",
-					apiModelId: "gemini-2.5-pro-002",
-				}}
-			/>,
-		)
-
-		const sliders = screen.getAllByTestId("slider")
-		expect(sliders[1].getAttribute("step")).toBe("128")
 	})
 
 	it("should use step of 1024 for non-Gemini models", () => {

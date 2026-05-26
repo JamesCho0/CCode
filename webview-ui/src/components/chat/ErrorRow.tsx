@@ -1,7 +1,7 @@
 import React, { useState, useCallback, memo, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 import { VSCodeButton } from "@vscode/webview-ui-toolkit/react"
-import { BookOpenText, MessageCircleWarning, Copy, Check, Microscope, Info } from "lucide-react"
+import { BookOpenText, MessageCircleWarning, Copy, Check, Microscope } from "lucide-react"
 
 import { useCopyToClipboard } from "@src/utils/clipboard"
 import { vscode } from "@src/utils/vscode"
@@ -10,7 +10,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "../ui"
 import { useExtensionState } from "@src/context/ExtensionStateContext"
 import { useSelectedModel } from "@src/components/ui/hooks/useSelectedModel"
-import { PROVIDERS } from "../settings/constants"
 
 /**
  * Unified error display component for all error types in the chat.
@@ -69,6 +68,18 @@ export interface ErrorRowProps {
 	code?: number
 	docsURL?: string // Optional documentation link
 	errorDetails?: string // Optional detailed error message shown in modal
+	/**
+	 * The API configuration profile name to display.
+	 * When provided, this overrides the current global state value,
+	 * allowing history messages to preserve their original profile name.
+	 */
+	apiConfigName?: string
+	/**
+	 * The model ID to display.
+	 * When provided, this overrides the current global state value,
+	 * allowing history messages to preserve their original model.
+	 */
+	modelId?: string
 }
 
 /**
@@ -88,6 +99,8 @@ export const ErrorRow = memo(
 		docsURL,
 		code,
 		errorDetails,
+		apiConfigName: propApiConfigName,
+		modelId: propModelId,
 	}: ErrorRowProps) => {
 		const { t } = useTranslation()
 		const [isExpanded, setIsExpanded] = useState(defaultExpanded)
@@ -95,10 +108,12 @@ export const ErrorRow = memo(
 		const [isDetailsDialogOpen, setIsDetailsDialogOpen] = useState(false)
 		const [showDetailsCopySuccess, setShowDetailsCopySuccess] = useState(false)
 		const { copyWithFeedback } = useCopyToClipboard()
-		const { version, apiConfiguration } = useExtensionState()
-		const { provider, id: modelId } = useSelectedModel(apiConfiguration)
+		const { version, apiConfiguration, currentApiConfigName } = useExtensionState()
+		const { provider, id: currentModelId } = useSelectedModel(apiConfiguration)
 
-		const usesProxy = PROVIDERS.find((p) => p.value === provider)?.proxy ?? false
+		// Use prop values when provided (preserves history), falling back to current global state
+		const displayApiConfigName = propApiConfigName ?? currentApiConfigName
+		const displayModelId = propModelId ?? currentModelId
 
 		// Format error details with metadata prepended
 		const formattedErrorDetails = useMemo(() => {
@@ -107,14 +122,14 @@ export const ErrorRow = memo(
 			const metadata = [
 				`Date/time: ${new Date().toISOString()}`,
 				`Extension version: ${version}`,
-				`Provider: ${provider}${usesProxy ? " (proxy)" : ""}`,
-				`Model: ${modelId}`,
+				`Provider: ${provider}`,
+				`Model: ${displayModelId}`,
 				"",
 				"",
 			].join("\n")
 
 			return metadata + errorDetails
-		}, [errorDetails, version, provider, modelId, usesProxy])
+		}, [errorDetails, version, provider, displayModelId])
 
 		const handleDownloadDiagnostics = useCallback(
 			(e: React.MouseEvent) => {
@@ -125,12 +140,12 @@ export const ErrorRow = memo(
 						timestamp: new Date().toISOString(),
 						version,
 						provider,
-						model: modelId,
+						model: displayModelId,
 						details: errorDetails || "",
 					},
 				})
 			},
-			[version, provider, modelId, errorDetails],
+			[version, provider, displayModelId, errorDetails],
 		)
 
 		// Default titles for different error types
@@ -141,7 +156,7 @@ export const ErrorRow = memo(
 				case "error":
 					return t("chat:error")
 				case "mistake_limit":
-					return t("chat:troubleMessage")
+					return t("chat:troubleMessage", { configProfile: displayApiConfigName, model: displayModelId })
 				case "api_failure":
 					return t("chat:apiRequest.failed")
 				case "api_req_retry_delayed":
@@ -297,14 +312,6 @@ export const ErrorRow = memo(
 								<pre className="font-mono text-sm whitespace-pre-wrap break-words bg-transparent px-3">
 									{formattedErrorDetails}
 								</pre>
-								{usesProxy && (
-									<div className="cursor-default flex gap-2 border-t-1 px-3 py-2 border-vscode-editorGroup-border bg-foreground/5 text-vscode-button-secondaryForeground">
-										<Info className="size-3 shrink-0 mt-1 text-vscode-descriptionForeground" />
-										<span className="text-vscode-descriptionForeground text-sm">
-											{t("chat:errorDetails.proxyProvider")}
-										</span>
-									</div>
-								)}
 							</div>
 							<DialogFooter>
 								<Button variant="secondary" className="w-full" onClick={handleCopyDetails}>

@@ -14,7 +14,9 @@
 	},
 	"apiConfiguration": {
 		"title": "API配置",
-		"select": "选择要用于此模式的API配置"
+		"select": "选择要用于此模式的API配置",
+		"lockAcrossModes": "此工作区中所有模式使用相同的 API 配置",
+		"lockedDescription": "当前所有模式均锁定使用相同的 API 配置：\"{{config}}\"。取消勾选上方选项可为每个模式单独设置配置。"
 	},
 	"tools": {
 		"title": "可用功能",

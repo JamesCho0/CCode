@@ -65,6 +65,7 @@ import { SetCachedStateField, SetExperimentEnabled } from "./types"
 import { SectionHeader } from "./SectionHeader"
 import ApiConfigManager from "./ApiConfigManager"
 import ApiOptions from "./ApiOptions"
+import { ProviderFailoverControl } from "./ProviderFailoverControl"
 import { AutoApproveSettings } from "./AutoApproveSettings"
 import { CheckpointSettings } from "./CheckpointSettings"
 import { NotificationSettings } from "./NotificationSettings"
@@ -203,6 +204,10 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 		includeCurrentTime,
 		includeCurrentCost,
 		maxGitStatusFiles,
+		enableFailover,
+		failoverOnErrors,
+		failoverErrorCodes,
+		failoverOnRateLimit,
 	} = cachedState
 
 	const apiConfiguration = useMemo(() => cachedState.apiConfiguration ?? {}, [cachedState.apiConfiguration])
@@ -422,6 +427,10 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 					openRouterImageGenerationSelectedModel,
 					experiments,
 					customSupportPrompts,
+					enableFailover,
+					failoverOnErrors,
+					failoverErrorCodes,
+					failoverOnRateLimit,
 				},
 			})
 
@@ -765,6 +774,22 @@ const SettingsView = forwardRef<SettingsViewRef, SettingsViewProps>(({ onDone, t
 												apiConfiguration,
 											})
 										}
+										onReorderConfigs={(orderedNames: string[]) =>
+											vscode.postMessage({
+												type: "reorderApiConfigurations",
+												orderedNames,
+											})
+										}
+									/>
+									<ProviderFailoverControl
+										enableFailover={cachedState.enableFailover ?? false}
+										failoverOnErrors={cachedState.failoverOnErrors ?? false}
+										failoverErrorCodes={cachedState.failoverErrorCodes ?? ""}
+										failoverOnRateLimit={cachedState.failoverOnRateLimit ?? false}
+										onEnableFailoverChange={(value) => setCachedStateField("enableFailover", value)}
+										onFailoverOnErrorsChange={(value) => setCachedStateField("failoverOnErrors", value)}
+										onFailoverErrorCodesChange={(value) => setCachedStateField("failoverErrorCodes", value)}
+										onFailoverOnRateLimitChange={(value) => setCachedStateField("failoverOnRateLimit", value)}
 									/>
 									<ApiOptions
 										uriScheme={uriScheme}

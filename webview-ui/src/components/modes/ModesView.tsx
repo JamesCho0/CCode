@@ -10,7 +10,7 @@ import {
 import { Trans } from "react-i18next"
 import { ChevronDown, X, Upload, Download } from "lucide-react"
 
-import { ModeConfig, GroupEntry, PromptComponent, ToolGroup, modeConfigSchema } from "@roo-code/types"
+import { ModeConfig, GroupEntry, PromptComponent, ToolGroup, modeConfigSchema, type Language } from "@roo-code/types"
 
 import {
 	Mode,
@@ -67,13 +67,14 @@ const ModesView = () => {
 	const { t } = useAppTranslation()
 
 	const {
-		customModePrompts,
+		customModePrompts, language,
 		listApiConfigMeta,
 		currentApiConfigName,
 		mode,
 		customInstructions,
 		setCustomInstructions,
 		customModes,
+		lockApiConfigAcrossModes,
 	} = useExtensionState()
 
 	// Use a local state to track the visually active mode
@@ -175,6 +176,11 @@ const ModesView = () => {
 			text: slug,
 		})
 	}, [])
+
+	const handleToggleLockApiConfig = useCallback(() => {
+		const newValue = !lockApiConfigAcrossModes
+		vscode.postMessage({ type: "lockApiConfigAcrossModes", bool: newValue })
+	}, [lockApiConfigAcrossModes])
 
 	// Handle mode switching with explicit state initialization
 	const handleModeSwitch = useCallback(
@@ -906,30 +912,50 @@ const ModesView = () => {
 					{/* API Configuration - Moved Here */}
 					<div className="mb-3">
 						<div className="font-bold mb-1">{t("prompts:apiConfiguration.title")}</div>
-						<div className="text-sm text-vscode-descriptionForeground mb-2">
-							{t("prompts:apiConfiguration.select")}
-						</div>
+
+						{/* Toggle: lock same API config across all modes */}
 						<div className="mb-2">
-							<Select
-								value={currentApiConfigName}
-								onValueChange={(value) => {
-									vscode.postMessage({
-										type: "loadApiConfiguration",
-										text: value,
-									})
-								}}>
-								<SelectTrigger className="w-full">
-									<SelectValue placeholder={t("settings:common.select")} />
-								</SelectTrigger>
-								<SelectContent>
-									{(listApiConfigMeta || []).map((config) => (
-										<SelectItem key={config.id} value={config.name}>
-											{config.name}
-										</SelectItem>
-									))}
-								</SelectContent>
-							</Select>
+							<VSCodeCheckbox
+								checked={lockApiConfigAcrossModes}
+								onChange={handleToggleLockApiConfig}
+								data-testid="lock-api-config-across-modes">
+								{t("prompts:apiConfiguration.lockAcrossModes")}
+							</VSCodeCheckbox>
 						</div>
+
+						{!lockApiConfigAcrossModes && (
+							<>
+								<div className="text-sm text-vscode-descriptionForeground mb-2">
+									{t("prompts:apiConfiguration.select")}
+								</div>
+								<div className="mb-2">
+									<Select
+										value={currentApiConfigName}
+										onValueChange={(value) => {
+											vscode.postMessage({
+												type: "loadApiConfiguration",
+												text: value,
+											})
+										}}>
+										<SelectTrigger className="w-full">
+											<SelectValue placeholder={t("settings:common.select")} />
+										</SelectTrigger>
+										<SelectContent>
+											{(listApiConfigMeta || []).map((config) => (
+												<SelectItem key={config.id} value={config.name}>
+													{config.name}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</div>
+							</>
+						)}
+						{lockApiConfigAcrossModes && (
+							<div className="text-sm text-vscode-descriptionForeground mb-1">
+								{t("prompts:apiConfiguration.lockedDescription", { config: currentApiConfigName })}
+							</div>
+						)}
 					</div>
 				</div>
 
@@ -962,7 +988,7 @@ const ModesView = () => {
 						value={(() => {
 							const customMode = findModeBySlug(visualMode, customModes)
 							const prompt = customModePrompts?.[visualMode] as PromptComponent
-							return customMode?.roleDefinition ?? prompt?.roleDefinition ?? getRoleDefinition(visualMode)
+							return customMode?.roleDefinition ?? prompt?.roleDefinition ?? getRoleDefinition(visualMode, undefined, language as Language)
 						})()}
 						onChange={(e) => {
 							const value =
@@ -1017,7 +1043,7 @@ const ModesView = () => {
 						value={(() => {
 							const customMode = findModeBySlug(visualMode, customModes)
 							const prompt = customModePrompts?.[visualMode] as PromptComponent
-							return customMode?.description ?? prompt?.description ?? getDescription(visualMode)
+							return customMode?.description ?? prompt?.description ?? getDescription(visualMode, undefined, language as Language)
 						})()}
 						onChange={(e) => {
 							const value =
@@ -1072,7 +1098,7 @@ const ModesView = () => {
 						value={(() => {
 							const customMode = findModeBySlug(visualMode, customModes)
 							const prompt = customModePrompts?.[visualMode] as PromptComponent
-							return customMode?.whenToUse ?? prompt?.whenToUse ?? getWhenToUse(visualMode)
+							return customMode?.whenToUse ?? prompt?.whenToUse ?? getWhenToUse(visualMode, undefined, language as Language)
 						})()}
 						onChange={(e) => {
 							const value =
@@ -1222,7 +1248,7 @@ const ModesView = () => {
 							return (
 								customMode?.customInstructions ??
 								prompt?.customInstructions ??
-								getCustomInstructions(visualMode, customModes)
+								getCustomInstructions(visualMode, customModes, language as Language)
 							)
 						})()}
 						onChange={(e) => {

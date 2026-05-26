@@ -423,9 +423,8 @@ describe("ProviderSettingsManager", () => {
 			)
 
 			const newConfig: ProviderSettings = {
-				apiProvider: "vertex",
+				apiProvider: "openrouter",
 				apiModelId: "gemini-2.5-flash-preview-05-20",
-				vertexKeyFile: "test-key-file",
 			}
 
 			await providerSettingsManager.saveConfig("test", newConfig)
@@ -565,47 +564,6 @@ describe("ProviderSettingsManager", () => {
 			await expect(providerSettingsManager.saveConfig("test", {})).rejects.toThrow(
 				"Failed to save config: Error: Failed to write provider profiles to secrets: Error: Storage failed",
 			)
-		})
-
-		it("should preserve full fields including legacy provider-specific keys when saving retired provider profiles", async () => {
-			mockSecrets.get.mockResolvedValue(
-				JSON.stringify({
-					currentApiConfigName: "default",
-					apiConfigs: {
-						default: {},
-					},
-					modeApiConfigs: {
-						code: "default",
-						architect: "default",
-						ask: "default",
-					},
-				}),
-			)
-
-			// Include a legacy provider-specific field (groqApiKey) that is no
-			// longer in the schema — passthrough() must keep it.
-			const retiredConfig = {
-				apiProvider: "groq",
-				apiKey: "legacy-key",
-				apiModelId: "legacy-model",
-				openAiBaseUrl: "https://legacy.example/v1",
-				openAiApiKey: "legacy-openai-key",
-				modelMaxTokens: 4096,
-				groqApiKey: "legacy-groq-specific-key",
-			} as ProviderSettings
-
-			await providerSettingsManager.saveConfig("retired", retiredConfig)
-
-			const storedConfig = JSON.parse(mockSecrets.store.mock.calls[mockSecrets.store.mock.calls.length - 1][1])
-			expect(storedConfig.apiConfigs.retired.apiProvider).toBe("groq")
-			expect(storedConfig.apiConfigs.retired.apiKey).toBe("legacy-key")
-			expect(storedConfig.apiConfigs.retired.apiModelId).toBe("legacy-model")
-			expect(storedConfig.apiConfigs.retired.openAiBaseUrl).toBe("https://legacy.example/v1")
-			expect(storedConfig.apiConfigs.retired.openAiApiKey).toBe("legacy-openai-key")
-			expect(storedConfig.apiConfigs.retired.modelMaxTokens).toBe(4096)
-			// Verify legacy provider-specific field is preserved via passthrough
-			expect(storedConfig.apiConfigs.retired.groqApiKey).toBe("legacy-groq-specific-key")
-			expect(storedConfig.apiConfigs.retired.id).toBeTruthy()
 		})
 	})
 
@@ -877,33 +835,6 @@ describe("ProviderSettingsManager", () => {
 	})
 
 	describe("Export", () => {
-		it("should preserve retired provider profiles with full fields", async () => {
-			const existingConfig: ProviderProfiles = {
-				currentApiConfigName: "retired",
-				apiConfigs: {
-					retired: {
-						id: "retired-id",
-						apiProvider: "groq",
-						apiKey: "legacy-key",
-						apiModelId: "legacy-model",
-						openAiBaseUrl: "https://legacy.example/v1",
-						modelMaxTokens: 4096,
-						modelMaxThinkingTokens: 2048,
-					},
-				},
-			}
-
-			mockSecrets.get.mockResolvedValue(JSON.stringify(existingConfig))
-
-			const exported = await providerSettingsManager.export()
-
-			expect(exported.apiConfigs.retired.apiProvider).toBe("groq")
-			expect(exported.apiConfigs.retired.apiKey).toBe("legacy-key")
-			expect(exported.apiConfigs.retired.apiModelId).toBe("legacy-model")
-			expect(exported.apiConfigs.retired.openAiBaseUrl).toBe("https://legacy.example/v1")
-			expect(exported.apiConfigs.retired.modelMaxTokens).toBe(4096)
-			expect(exported.apiConfigs.retired.modelMaxThinkingTokens).toBe(2048)
-		})
 	})
 
 	describe("ResetAllConfigs", () => {
@@ -1111,7 +1042,7 @@ describe("ProviderSettingsManager", () => {
 				apiConfigs: {
 					default: { id: "default-id" },
 					"conflict-name": { id: "local-id-1", apiProvider: "openai" as const },
-					"conflict-name_local": { id: "local-id-2", apiProvider: "vertex" as const },
+					"conflict-name_local": { id: "local-id-2", apiProvider: "openrouter" as const },
 				},
 				cloudProfileIds: [],
 			}
@@ -1142,7 +1073,7 @@ describe("ProviderSettingsManager", () => {
 			})
 			expect(storedConfig.apiConfigs["conflict-name_local"]).toEqual({
 				id: "local-id-2",
-				apiProvider: "vertex",
+				apiProvider: "openrouter",
 			})
 		})
 
@@ -1215,7 +1146,7 @@ describe("ProviderSettingsManager", () => {
 					default: { id: "default-id" },
 					"keep-cloud": { id: "cloud-id-1", apiProvider: "anthropic" as const, apiKey: "secret1" },
 					"delete-cloud": { id: "cloud-id-2", apiProvider: "openai" as const },
-					"rename-me": { id: "local-id", apiProvider: "vertex" as const },
+					"rename-me": { id: "local-id", apiProvider: "openrouter" as const },
 				},
 				cloudProfileIds: ["cloud-id-1", "cloud-id-2"],
 			}
@@ -1237,7 +1168,7 @@ describe("ProviderSettingsManager", () => {
 				// new profile
 				"new-cloud": {
 					id: "cloud-id-4",
-					apiProvider: "vertex" as const,
+					apiProvider: "openrouter" as const,
 				},
 			}
 
@@ -1264,7 +1195,7 @@ describe("ProviderSettingsManager", () => {
 			// Check renames
 			expect(storedConfig.apiConfigs["rename-me_local"]).toEqual({
 				id: "local-id",
-				apiProvider: "vertex",
+				apiProvider: "openrouter",
 			})
 			expect(storedConfig.apiConfigs["rename-me"]).toEqual({
 				id: "cloud-id-3",
@@ -1274,7 +1205,7 @@ describe("ProviderSettingsManager", () => {
 			// Check new additions
 			expect(storedConfig.apiConfigs["new-cloud"]).toEqual({
 				id: "cloud-id-4",
-				apiProvider: "vertex",
+				apiProvider: "openrouter",
 			})
 
 			expect(storedConfig.cloudProfileIds).toEqual(["cloud-id-1", "cloud-id-3", "cloud-id-4"])

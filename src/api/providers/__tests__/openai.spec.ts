@@ -592,7 +592,6 @@ describe("OpenAiHandler", () => {
 			...mockOptions,
 			openAiBaseUrl: "https://test.services.ai.azure.com",
 			openAiModelId: "deepseek-v3",
-			azureApiVersion: "2024-05-01-preview",
 		}
 
 		it("should initialize with Azure AI Inference Service configuration", () => {

@@ -4,10 +4,17 @@ import type { HistoryItem } from "@roo-code/types"
 
 import HistoryPreview from "../HistoryPreview"
 import type { TaskGroup } from "../types"
+import { useTaskSearch } from "../useTaskSearch"
+import { useGroupedTasks } from "../useGroupedTasks"
+import TaskGroupItem from "../TaskGroupItem"
 
 vi.mock("../useTaskSearch")
 vi.mock("../useGroupedTasks")
-
+vi.mock("@src/i18n/TranslationContext", () => ({
+	useAppTranslation: () => ({
+		t: (key: string) => key,
+	}),
+}))
 vi.mock("../TaskGroupItem", () => {
 	return {
 		default: vi.fn(({ group, variant }) => (
@@ -17,10 +24,9 @@ vi.mock("../TaskGroupItem", () => {
 		)),
 	}
 })
-
-import { useTaskSearch } from "../useTaskSearch"
-import { useGroupedTasks } from "../useGroupedTasks"
-import TaskGroupItem from "../TaskGroupItem"
+vi.mock("../DeleteTaskDialog", () => ({
+	DeleteTaskDialog: vi.fn(({ children }) => <div data-testid="delete-task-dialog">{children}</div>),
+}))
 
 const mockUseTaskSearch = useTaskSearch as any
 const mockUseGroupedTasks = useGroupedTasks as any
@@ -124,9 +130,31 @@ describe("HistoryPreview", () => {
 		expect(screen.queryByTestId(/task-group-/)).not.toBeInTheDocument()
 	})
 
-	it("renders up to 4 groups when tasks are available", () => {
+	it("renders up to 8 groups when tasks are available", () => {
+		const eightTasks = [
+			...mockTasks,
+			{
+				id: "task-7",
+				number: 7,
+				task: "Seventh task",
+				ts: 90,
+				tokensIn: 350,
+				tokensOut: 175,
+				totalCost: 0.035,
+			},
+			{
+				id: "task-8",
+				number: 8,
+				task: "Eighth task",
+				ts: 80,
+				tokensIn: 450,
+				tokensOut: 225,
+				totalCost: 0.045,
+			},
+		]
+
 		mockUseTaskSearch.mockReturnValue({
-			tasks: mockTasks,
+			tasks: eightTasks,
 			searchQuery: "",
 			setSearchQuery: vi.fn(),
 			sortOption: "newest",
@@ -137,7 +165,7 @@ describe("HistoryPreview", () => {
 			setShowAllWorkspaces: vi.fn(),
 		})
 
-		const mockGroups = createMockGroups(mockTasks)
+		const mockGroups = createMockGroups(eightTasks)
 		mockUseGroupedTasks.mockReturnValue({
 			groups: mockGroups,
 			flatTasks: null,
@@ -147,16 +175,18 @@ describe("HistoryPreview", () => {
 
 		render(<HistoryPreview />)
 
-		// Should render only the first 4 groups
+		// Should render only the first 8 groups
 		expect(screen.getByTestId("task-group-task-1")).toBeInTheDocument()
 		expect(screen.getByTestId("task-group-task-2")).toBeInTheDocument()
 		expect(screen.getByTestId("task-group-task-3")).toBeInTheDocument()
 		expect(screen.getByTestId("task-group-task-4")).toBeInTheDocument()
-		expect(screen.queryByTestId("task-group-task-5")).not.toBeInTheDocument()
-		expect(screen.queryByTestId("task-group-task-6")).not.toBeInTheDocument()
+		expect(screen.getByTestId("task-group-task-5")).toBeInTheDocument()
+		expect(screen.getByTestId("task-group-task-6")).toBeInTheDocument()
+		expect(screen.getByTestId("task-group-task-7")).toBeInTheDocument()
+		expect(screen.getByTestId("task-group-task-8")).toBeInTheDocument()
 	})
 
-	it("renders all groups when there are 4 or fewer", () => {
+	it("renders all groups when there are 8 or fewer", () => {
 		const threeTasks = mockTasks.slice(0, 3)
 		mockUseTaskSearch.mockReturnValue({
 			tasks: threeTasks,

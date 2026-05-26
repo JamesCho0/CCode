@@ -3,7 +3,7 @@ import { VSCodeLink } from "@vscode/webview-ui-toolkit/react"
 import { Trans } from "react-i18next"
 import { ChevronsUpDown, Check, X, Info } from "lucide-react"
 
-import { type ProviderSettings, type ModelInfo, type OrganizationAllowList, isRetiredProvider } from "@roo-code/types"
+import { type ProviderSettings, type ModelInfo, type OrganizationAllowList } from "@roo-code/types"
 
 import { useAppTranslation } from "@src/i18n/TranslationContext"
 import { useSelectedModel } from "@/components/ui/hooks/useSelectedModel"
@@ -29,16 +29,9 @@ import { ApiErrorMessage } from "./ApiErrorMessage"
 type ModelIdKey = keyof Pick<
 	ProviderSettings,
 	| "openRouterModelId"
-	| "requestyModelId"
-	| "unboundModelId"
 	| "openAiModelId"
-	| "litellmModelId"
-	| "vercelAiGatewayModelId"
 	| "apiModelId"
 	| "ollamaModelId"
-	| "lmStudioModelId"
-	| "lmStudioDraftModelId"
-	| "vsCodeLmModelSelector"
 >
 
 interface ModelPickerProps {
@@ -105,10 +98,7 @@ export const ModelPicker = ({
 		return selectedModelId
 	}, [displayTransform, apiConfiguration, modelIdKey, selectedModelId])
 
-	const activeProvider =
-		apiConfiguration.apiProvider && isRetiredProvider(apiConfiguration.apiProvider)
-			? undefined
-			: apiConfiguration.apiProvider
+	const activeProvider = apiConfiguration.apiProvider
 
 	const modelIds = useMemo(() => {
 		const filteredModels = filterModels(models, activeProvider, organizationAllowList)
@@ -301,20 +291,6 @@ export const ModelPicker = ({
 							setIsDescriptionExpanded={setIsDescriptionExpanded}
 							hidePricing={hidePricing}
 						/>
-					)}
-					{!hidePricing && (
-						<div className="text-sm text-vscode-descriptionForeground">
-							<Trans
-								i18nKey="settings:modelPicker.automaticFetch"
-								components={{
-									serviceLink: <VSCodeLink href={serviceUrl} className="text-sm" />,
-									defaultModelLink: (
-										<VSCodeLink onClick={() => onSelect(defaultModelId)} className="text-sm" />
-									),
-								}}
-								values={{ serviceName, defaultModelId }}
-							/>
-						</div>
 					)}
 				</div>
 			)}

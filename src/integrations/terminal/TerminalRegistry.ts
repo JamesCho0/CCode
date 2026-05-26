@@ -3,6 +3,7 @@ import * as vscode from "vscode"
 import { arePathsEqual } from "../../utils/path"
 
 import { RooTerminal, RooTerminalProvider } from "./types"
+import { BaseTerminal } from "./BaseTerminal"
 import { TerminalProcess } from "./TerminalProcess"
 import { Terminal } from "./Terminal"
 import { ExecaTerminal } from "./ExecaTerminal"
@@ -32,6 +33,33 @@ export class TerminalRegistry {
 
 		// TODO: This initialization code is VSCode specific, and therefore
 		// should probably live elsewhere.
+
+		// On Windows, default the execa shell path to the user's configured
+		// VS Code terminal profile so that execa-based command execution
+		// uses the same shell (e.g., pwsh) instead of falling back to cmd.exe.
+		if (process.platform === "win32" && !BaseTerminal.getExecaShellPath()) {
+			const defaultProfile = vscode.workspace
+				.getConfiguration("terminal.integrated.defaultProfile")
+				.get<string>("windows")
+
+			if (defaultProfile) {
+				const profiles = vscode.workspace
+					.getConfiguration("terminal.integrated.profiles")
+					.get<Record<string, { path?: string }>>("windows")
+
+				const profilePath = profiles?.[defaultProfile]?.path
+
+				if (profilePath) {
+					BaseTerminal.setExecaShellPath(profilePath)
+				}
+			}
+
+			// Fallback: if no shell path was resolved from VS Code settings,
+			// use "pwsh.exe" which will be resolved via the system PATH.
+			if (!BaseTerminal.getExecaShellPath()) {
+				BaseTerminal.setExecaShellPath("pwsh.exe")
+			}
+		}
 
 		// Register handler for terminal close events to clean up temporary
 		// directories.

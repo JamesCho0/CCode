@@ -12,7 +12,6 @@ import {
 	getModelId,
 	type ProviderName,
 	isProviderName,
-	isRetiredProvider,
 } from "@roo-code/types"
 import { TelemetryService } from "@roo-code/telemetry"
 
@@ -24,11 +23,7 @@ type ModelMigrations = {
 	[K in ProviderName]?: Record<string, string>
 }
 
-const MODEL_MIGRATIONS: ModelMigrations = {
-	roo: {
-		"roo/code-supernova": "roo/code-supernova-1-million",
-	},
-} as const satisfies ModelMigrations
+const MODEL_MIGRATIONS: ModelMigrations = {} as const satisfies ModelMigrations
 
 export interface SyncCloudProfilesResult {
 	hasChanges: boolean
@@ -39,6 +34,7 @@ export interface SyncCloudProfilesResult {
 export const providerProfilesSchema = z.object({
 	currentApiConfigName: z.string(),
 	apiConfigs: z.record(z.string(), providerSettingsWithIdSchema),
+	apiConfigOrder: z.array(z.string()).optional(),
 	modeApiConfigs: z.record(z.string(), z.string()).optional(),
 	cloudProfileIds: z.array(z.string()).optional(),
 	migrations: z
@@ -328,22 +324,67 @@ export class ProviderSettingsManager {
 	}
 
 	/**
-	 * List all available configs with metadata.
+	 * List all available configs with metadata, ordered by apiConfigOrder.
 	 */
 	public async listConfig(): Promise<ProviderSettingsEntry[]> {
 		try {
 			return await this.lock(async () => {
 				const providerProfiles = await this.load()
 
-				return Object.entries(providerProfiles.apiConfigs).map(([name, apiConfig]) => ({
+				const entries = Object.entries(providerProfiles.apiConfigs).map(([name, apiConfig]) => ({
 					name,
 					id: apiConfig.id || "",
 					apiProvider: apiConfig.apiProvider,
 					modelId: this.cleanModelId(getModelId(apiConfig)),
 				}))
+
+				// Sort by apiConfigOrder if available, otherwise keep insertion order.
+				const order = providerProfiles.apiConfigOrder
+				if (order && order.length > 0) {
+					const orderMap = new Map(order.map((name, index) => [name, index]))
+					entries.sort((a, b) => {
+						const aIndex = orderMap.get(a.name)
+						const bIndex = orderMap.get(b.name)
+						if (aIndex !== undefined && bIndex !== undefined) return aIndex - bIndex
+						if (aIndex !== undefined) return -1
+						if (bIndex !== undefined) return 1
+						return 0
+					})
+				}
+
+				return entries
 			})
 		} catch (error) {
 			throw new Error(`Failed to list configs: ${error}`)
+		}
+	}
+
+	/**
+	 * Reorder the API configurations. The provided array should contain all
+	 * existing config names in the desired order.
+	 */
+	public async reorderConfigs(orderedNames: string[]): Promise<void> {
+		try {
+			await this.lock(async () => {
+				const providerProfiles = await this.load()
+				const existingNames = Object.keys(providerProfiles.apiConfigs)
+
+				// Validate that all existing names are present in the ordered list.
+				const orderedSet = new Set(orderedNames)
+				for (const name of existingNames) {
+					if (!orderedSet.has(name)) {
+						throw new Error(`Config name '${name}' is missing from the ordered list`)
+					}
+				}
+
+				// Also include any names in the order that may have been deleted (filter them out).
+				const validOrder = orderedNames.filter((name) => existingNames.includes(name))
+
+				providerProfiles.apiConfigOrder = validOrder
+				await this.store(providerProfiles)
+			})
+		} catch (error) {
+			throw new Error(`Failed to reorder configs: ${error}`)
 		}
 	}
 
@@ -358,17 +399,25 @@ export class ProviderSettingsManager {
 				const providerProfiles = await this.load()
 				// Preserve the existing ID if this is an update to an existing config.
 				const existingId = providerProfiles.apiConfigs[name]?.id
+				const isNew = !providerProfiles.apiConfigs[name]
 				const id = config.id || existingId || this.generateId()
 
 				// For active providers, filter out settings from other providers.
 				// For retired providers, preserve full profile fields (including legacy
 				// provider-specific keys) to avoid data loss — passthrough() keeps
 				// unknown keys that strict parse() would strip.
-				const filteredConfig =
-					typeof config.apiProvider === "string" && isRetiredProvider(config.apiProvider)
-						? providerSettingsWithIdSchema.passthrough().parse(config)
-						: discriminatedProviderSettingsWithIdSchema.parse(config)
+				const filteredConfig = discriminatedProviderSettingsWithIdSchema.parse(config)
 				providerProfiles.apiConfigs[name] = { ...filteredConfig, id }
+
+				// Append new configs to the end of the order list.
+				if (isNew) {
+					if (!providerProfiles.apiConfigOrder) {
+						providerProfiles.apiConfigOrder = Object.keys(providerProfiles.apiConfigs)
+					} else if (!providerProfiles.apiConfigOrder.includes(name)) {
+						providerProfiles.apiConfigOrder.push(name)
+					}
+				}
+
 				await this.store(providerProfiles)
 				return id
 			})
@@ -453,6 +502,12 @@ export class ProviderSettingsManager {
 				}
 
 				delete providerProfiles.apiConfigs[name]
+
+				// Remove from order list as well.
+				if (providerProfiles.apiConfigOrder) {
+					providerProfiles.apiConfigOrder = providerProfiles.apiConfigOrder.filter((n) => n !== name)
+				}
+
 				await this.store(providerProfiles)
 			})
 		} catch (error) {
@@ -515,11 +570,6 @@ export class ProviderSettingsManager {
 				const configs = profiles.apiConfigs
 				for (const name in configs) {
 					const apiProvider = configs[name].apiProvider
-
-					if (typeof apiProvider === "string" && isRetiredProvider(apiProvider)) {
-						// Preserve retired-provider profiles as-is to prevent dropping legacy fields.
-						continue
-					}
 
 					// Avoid leaking properties from other active providers.
 					configs[name] = discriminatedProviderSettingsWithIdSchema.parse(configs[name])
@@ -606,10 +656,7 @@ export class ProviderSettingsManager {
 						"apiProvider" in sanitizedConfig
 							? (sanitizedConfig as Record<string, unknown>).apiProvider
 							: undefined
-					const schema =
-						typeof providerValue === "string" && isRetiredProvider(providerValue)
-							? providerSettingsWithIdSchema.passthrough()
-							: providerSettingsWithIdSchema
+					const schema = providerSettingsWithIdSchema
 					const result = schema.safeParse(sanitizedConfig)
 					return result.success ? { ...acc, [key]: result.data } : acc
 				},
@@ -652,7 +699,7 @@ export class ProviderSettingsManager {
 		// Check if apiProvider is set and if it's still recognized (active or retired)
 		if (
 			apiProvider !== undefined &&
-			(typeof apiProvider !== "string" || (!isProviderName(apiProvider) && !isRetiredProvider(apiProvider)))
+			(typeof apiProvider !== "string" || !isProviderName(apiProvider))
 		) {
 			console.log(
 				`[ProviderSettingsManager] Sanitizing unknown provider "${config.apiProvider}" - resetting to undefined`,

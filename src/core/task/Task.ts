@@ -14,7 +14,6 @@ import delay from "delay"
 import pWaitFor from "p-wait-for"
 import { serializeError } from "serialize-error"
 import { Package } from "../../shared/package"
-import { formatToolInvocation } from "../tools/helpers/toolResultFormatting"
 
 import {
 	type TaskLike,
@@ -41,7 +40,6 @@ import {
 	TodoItem,
 	getApiProtocol,
 	getModelId,
-	isRetiredProvider,
 	isIdleAsk,
 	isInteractiveAsk,
 	isResumableAsk,
@@ -284,6 +282,9 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	apiConfiguration: ProviderSettings
 	api: ApiHandler
 	private static lastGlobalApiRequestTime?: number
+	// TPM/QPM rate limiting: sliding window tracking
+	private static tokenUsageHistory: Array<{ timestamp: number; tokens: number }> = []
+	private static requestTimestamps: Array<number> = []
 	private autoApprovalHandler: AutoApprovalHandler
 
 	/**
@@ -292,6 +293,42 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 	 */
 	static resetGlobalApiRequestTime(): void {
 		Task.lastGlobalApiRequestTime = undefined
+	}
+
+	/**
+	 * Reset all global rate-limit state. This should only be used for testing.
+	 * @internal
+	 */
+	static resetGlobalRateLimitState(): void {
+		Task.lastGlobalApiRequestTime = undefined
+		Task.tokenUsageHistory = []
+		Task.requestTimestamps = []
+	}
+
+	/**
+	 * Record a request timestamp for QPM tracking.
+	 */
+	private static recordRequestTimestamp(): void {
+		Task.requestTimestamps.push(Date.now())
+	}
+
+	/**
+	 * Record token usage for TPM tracking.
+	 */
+	private static recordTokenUsage(tokens: number): void {
+		if (tokens > 0) {
+			Task.tokenUsageHistory.push({ timestamp: Date.now(), tokens })
+		}
+	}
+
+	/**
+	 * Clean up entries older than the sliding window (60 seconds).
+	 */
+	private static cleanupSlidingWindow(now: number): void {
+		const windowMs = 60_000
+		const cutoff = now - windowMs
+		Task.tokenUsageHistory = Task.tokenUsageHistory.filter((entry) => entry.timestamp >= cutoff)
+		Task.requestTimestamps = Task.requestTimestamps.filter((ts) => ts >= cutoff)
 	}
 
 	toolRepetitionDetector: ToolRepetitionDetector
@@ -883,10 +920,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// and require round-tripping the signature in their own format.
 			const modelId = getModelId(this.apiConfiguration)
 			const apiProvider = this.apiConfiguration.apiProvider
-			const apiProtocol = getApiProtocol(
-				apiProvider && !isRetiredProvider(apiProvider) ? apiProvider : undefined,
-				modelId,
-			)
+			const apiProtocol = getApiProtocol(apiProvider, modelId)
 			const isAnthropicProtocol = apiProtocol === "anthropic"
 
 			// Start from the original assistant message
@@ -1307,7 +1341,16 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					// state.
 					askTs = Date.now()
 					this.lastMessageTs = askTs
-					await this.addToClineMessages({ ts: askTs, type: "ask", ask: type, text, partial, isProtected })
+					await this.addToClineMessages({
+						ts: askTs,
+						type: "ask",
+						ask: type,
+						text,
+						partial,
+						isProtected,
+						apiConfigName: this._taskApiConfigName,
+						modelId: getModelId(this.apiConfiguration),
+					})
 					// console.log("Task#ask: current ask promise was ignored (#2)")
 					throw new AskIgnoredError("new partial")
 				}
@@ -1345,7 +1388,15 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					this.askResponseImages = undefined
 					askTs = Date.now()
 					this.lastMessageTs = askTs
-					await this.addToClineMessages({ ts: askTs, type: "ask", ask: type, text, isProtected })
+					await this.addToClineMessages({
+						ts: askTs,
+						type: "ask",
+						ask: type,
+						text,
+						isProtected,
+						apiConfigName: this._taskApiConfigName,
+						modelId: getModelId(this.apiConfiguration),
+					})
 				}
 			}
 		} else {
@@ -1355,7 +1406,15 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			this.askResponseImages = undefined
 			askTs = Date.now()
 			this.lastMessageTs = askTs
-			await this.addToClineMessages({ ts: askTs, type: "ask", ask: type, text, isProtected })
+			await this.addToClineMessages({
+				ts: askTs,
+				type: "ask",
+				ask: type,
+				text,
+				isProtected,
+				apiConfigName: this._taskApiConfigName,
+				modelId: getModelId(this.apiConfiguration),
+			})
 		}
 
 		let timeouts: NodeJS.Timeout[] = []
@@ -1800,6 +1859,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						partial,
 						contextCondense,
 						contextTruncation,
+						apiConfigName: this._taskApiConfigName,
+						modelId: getModelId(this.apiConfiguration),
 					})
 				}
 			} else {
@@ -1838,6 +1899,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 						images,
 						contextCondense,
 						contextTruncation,
+						apiConfigName: this._taskApiConfigName,
+						modelId: getModelId(this.apiConfiguration),
 					})
 				}
 			}
@@ -1862,6 +1925,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				checkpoint,
 				contextCondense,
 				contextTruncation,
+				apiConfigName: this._taskApiConfigName,
+				modelId: getModelId(this.apiConfiguration),
 			})
 		}
 	}
@@ -2569,10 +2634,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// Determine API protocol based on provider and model
 			const modelId = getModelId(this.apiConfiguration)
 			const apiProvider = this.apiConfiguration.apiProvider
-			const apiProtocol = getApiProtocol(
-				apiProvider && !isRetiredProvider(apiProvider) ? apiProvider : undefined,
-				modelId,
-			)
+			const apiProtocol = getApiProtocol(apiProvider, modelId)
 
 			// Respect user-configured provider rate limiting BEFORE we emit api_req_started.
 			// This prevents the UI from showing an "API Request..." spinner while we are
@@ -2582,7 +2644,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// before we build environment details (which can take time).
 			// This ensures subsequent requests (including subtasks) still honour the
 			// provider rate-limit window.
-			await this.maybeWaitForProviderRateLimit(currentItem.retryAttempt ?? 0)
+			await this.maybeWaitForTpmQpmRateLimit()
+			if (currentItem.retryAttempt === 0) {
+				await this.maybeWaitForProviderRateLimit()
+			}
 			Task.lastGlobalApiRequestTime = performance.now()
 
 			await this.say(
@@ -2643,9 +2708,12 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				return true
 			})
 
-			// Add environment details as its own text block, separate from tool
-			// results.
-			let finalUserContent = [...contentWithoutEnvDetails, { type: "text" as const, text: environmentDetails }]
+			// Add environment details as its own text block, separate from tool results.
+			let finalUserContent = [
+				...contentWithoutEnvDetails,
+				{ type: "text" as const, text: environmentDetails },
+				{ type: "text" as const, text: "请你始终用**中文**进行思考推理（reasoning）和回复，包括*思维链*部分。" },
+			]
 			// Only add user message to conversation history if:
 			// 1. This is the first attempt (retryAttempt === 0), AND
 			// 2. The original userContent was not empty (empty signals delegation resume where
@@ -2656,6 +2724,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			const shouldAddUserMessage =
 				((currentItem.retryAttempt ?? 0) === 0 && !isEmptyUserContent) || currentItem.userMessageWasRemoved
 			if (shouldAddUserMessage) {
+				// 打印用户消息内容， <user_message>...</user_message>
+				this.providerRef.deref()?.log(`**************** [Task#${this.taskId}.${this.instanceId}] @ ${Date.now()} ****************`)
+				this.providerRef.deref()?.log(`User Message ======>`)
+				/*this.providerRef.deref()?.log(`${JSON.stringify(finalUserContent, null, 2)}`)*/
 				await this.addToApiConversationHistory({ role: "user", content: finalUserContent })
 				TelemetryService.instance.captureConversationMessage(this.taskId, "user")
 			}
@@ -2678,6 +2750,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				let cacheReadTokens = 0
 				let inputTokens = 0
 				let outputTokens = 0
+				let totalTokens: number
 				let totalCost: number | undefined
 
 				// We can't use `api_req_finished` anymore since it's a unique case
@@ -2697,10 +2770,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					// Calculate total tokens and cost using provider-aware function
 					const modelId = getModelId(this.apiConfiguration)
 					const apiProvider = this.apiConfiguration.apiProvider
-					const apiProtocol = getApiProtocol(
-						apiProvider && !isRetiredProvider(apiProvider) ? apiProvider : undefined,
-						modelId,
-					)
+					const apiProtocol = getApiProtocol(apiProvider, modelId)
 
 					const costResult =
 						apiProtocol === "anthropic"
@@ -2848,11 +2918,30 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 								break
 							}
 							case "usage":
+								/**
+								 * 1. chunk.totalCost 是整个请求的总成本，不是增量值：
+								 *    各 provider 中，usage chunk 的 totalCost 是由 calculateApiCostAnthropic() 或 calculateApiCostOpenAI() 基于整个请求最终的 inputTokens、outputTokens、cacheWriteTokens、cacheReadTokens 与模型定价一次性计算的总额。参考：
+								 *      src/api/providers/anthropic.ts——calculateApiCostAnthropic() 一次性算出总成本
+								 *      src/api/providers/base-openai-compatible-provider.ts——同理，calculateApiCostOpenAI() 算总成本
+								 *      src/api/providers/openrouter.ts——直接从 OpenRouter 响应取总额
+								 *    而 chunk.inputTokens 和 chunk.outputTokens 在某些 provider/场景下可能以增量形式多次到达（或作为防御性编码），因此需要 += 累加。
+								 * 2. 每个 API 请求仅发出一个 usage chunk
+								 *    在流式 API 中，usage chunk 通常在流结束时发出一次（不是像 text chunk 那样多次），所以语义上直接赋值（=）表达"这个请求的总费用"最准确。inputTokens/outputTokens 用 += 则是防御性写法，即使将来支持分段报告也不会出错。
+								 */
 								inputTokens += chunk.inputTokens
 								outputTokens += chunk.outputTokens
 								cacheWriteTokens += chunk.cacheWriteTokens ?? 0
 								cacheReadTokens += chunk.cacheReadTokens ?? 0
+								totalTokens = chunk.inputTokens + chunk.outputTokens + (chunk.cacheWriteTokens ?? 0) + (chunk.cacheReadTokens ?? 0)
 								totalCost = chunk.totalCost
+								// Record completed request for TPM/QPM rate limiting.
+								// Only record after the full request-response cycle completes,
+								// so that incomplete requests are not counted.
+								Task.recordRequestTimestamp()
+								Task.recordTokenUsage(totalTokens)
+								this.providerRef.deref()?.log(
+									`[TPM/QPM] Record usage: ts=${Date.now()}, inputTokens=${chunk.inputTokens}, cacheTokens=${(chunk.cacheWriteTokens ?? 0) + (chunk.cacheReadTokens ?? 0)}, outputTokens=${chunk.outputTokens}, totalTokens=${totalTokens}, requestCount=${Task.requestTimestamps.length}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
+								)
 								break
 							case "grounding":
 								// Handle grounding sources separately from regular content
@@ -3125,10 +3214,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 								// Capture telemetry with provider-aware cost calculation
 								const modelId = getModelId(this.apiConfiguration)
 								const apiProvider = this.apiConfiguration.apiProvider
-								const apiProtocol = getApiProtocol(
-									apiProvider && !isRetiredProvider(apiProvider) ? apiProvider : undefined,
-									modelId,
-								)
+								const apiProtocol = getApiProtocol(apiProvider, modelId)
 
 								// Use the appropriate cost function based on the API protocol
 								const costResult =
@@ -3952,17 +4038,24 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 	/**
 	 * Enforce the user-configured provider rate limit.
+	 * @note 这个等待只发生在首次尝试（retryAttempt === 0），重试有自己的延迟机制
 	 *
 	 * NOTE: This is intentionally treated as expected behavior and is surfaced via
 	 * the `api_req_rate_limit_wait` say type (not an error).
 	 */
-	private async maybeWaitForProviderRateLimit(retryAttempt: number): Promise<void> {
+	/**
+	 * Wait if the provider's request frequency rate limit would be exceeded.
+	 * If failover on rate limit is enabled, try switching to the next profile instead of waiting.
+	 * @returns true if a failover occurred (caller should retry with new profile), false otherwise.
+	 */
+	private async maybeWaitForProviderRateLimit(): Promise<boolean> {
 		const state = await this.providerRef.deref()?.getState()
-		const rateLimitSeconds =
+		const rateLimitSeconds = // 每次 API 请求之间的最小间隔秒数
 			state?.apiConfiguration?.rateLimitSeconds ?? this.apiConfiguration?.rateLimitSeconds ?? 0
 
+		// Task.lastGlobalApiRequestTime是一个全局变量，用来跟踪上次 API 请求的时间
 		if (rateLimitSeconds <= 0 || !Task.lastGlobalApiRequestTime) {
-			return
+			return false
 		}
 
 		const now = performance.now()
@@ -3971,8 +4064,13 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			Math.min(rateLimitSeconds, Math.max(0, rateLimitSeconds * 1000 - timeSinceLastRequest) / 1000),
 		)
 
-		// Only show the countdown UX on the first attempt. Retry flows have their own delay messaging.
-		if (rateLimitDelay > 0 && retryAttempt === 0) {
+		if (rateLimitDelay > 0) {
+			// Try proactive failover before waiting.
+			const failoverResult = await this.tryFailoverOnRateLimit("rate_limit")
+			if (failoverResult) {
+				return true // Failover succeeded, caller should retry.
+			}
+
 			for (let i = rateLimitDelay; i > 0; i--) {
 				// Send structured JSON data for i18n-safe transport
 				const delayMessage = JSON.stringify({ seconds: i })
@@ -3982,11 +4080,136 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// Finalize the partial message so the UI doesn't keep rendering an in-progress spinner.
 			await this.say("api_req_rate_limit_wait", undefined, undefined, false)
 		}
+
+		return false
+	}
+
+	/**
+	 * Wait if TPM (Tokens per Minute) or QPM (Queries per Minute) limits would be exceeded.
+	 * Uses a sliding window of the last 60 seconds to track usage.
+	 */
+	private async maybeWaitForTpmQpmRateLimit(): Promise<boolean> {
+		/**
+		 * Use this.apiConfiguration directly instead of calling getState()
+		 * to avoid async delays from network calls (e.g., CloudService.getAllowList).
+		 * this.apiConfiguration is kept in sync via updateApiConfiguration()
+		 * when the user changes provider settings.
+		 *
+		 * const state = await this.providerRef.deref()?.getState()
+		 * const apiConfig = state?.apiConfiguration ?? this.apiConfiguration
+		 * const tpm = apiConfig?.tpm ?? 0
+		 * const qpm = apiConfig?.qpm ?? 0
+		 */
+		const tpm = this.apiConfiguration.tpm ?? 0
+		const qpm = this.apiConfiguration.qpm ?? 0
+		const winTime = 63_000 // 60秒是边界值，和服务器上的统计周期可能存在差异，增加部分冗余
+
+		// If both limits are disabled, skip
+		if (tpm <= 0 && qpm <= 0) {
+			return false
+		}
+
+		const now = Date.now()
+		Task.cleanupSlidingWindow(now)
+
+		// Check QPM: how many requests in the last 60 seconds
+		if (qpm > 0 && Task.requestTimestamps.length >= qpm) {
+			// Calculate how long to wait until the oldest request exits the window
+			const oldestInWindow = Task.requestTimestamps[0]
+			const waitMs = Math.max(0, oldestInWindow + winTime - now)
+			this.providerRef.deref()?.log(
+				`[TPM/QPM] QPM check: qpm=${qpm}, requestCount=${Task.requestTimestamps.length}, oldestTs=${oldestInWindow}, now=${now}, waitMs=${waitMs}`,
+			)
+			if (waitMs > 0) {
+				// Try proactive failover before waiting for QPM limit.
+				const failoverResult = await this.tryFailoverOnRateLimit("qpm")
+				if (failoverResult) {
+					return true // Failover succeeded, caller should retry.
+				}
+
+				const waitSeconds = Math.ceil(waitMs / 1000)
+				for (let i = waitSeconds; i > 0; i--) {
+					const delayMessage = JSON.stringify({ seconds: i })
+					await this.say("api_req_qpm_wait", delayMessage, undefined, true)
+					await delay(1000)
+				}
+				await this.say("api_req_qpm_wait", undefined, undefined, false)
+			}
+			// Clean up again after waiting
+			const afterQpmWait = Date.now()
+			Task.cleanupSlidingWindow(afterQpmWait)
+			this.providerRef.deref()?.log(
+				`[TPM/QPM] QPM wait done: afterWaitTs=${afterQpmWait}, requestCount=${Task.requestTimestamps.length}`,
+			)
+		}
+
+		// Check TPM: how many tokens used in the last 60 seconds
+		if (tpm > 0) {
+			const tokensInWindow = Task.tokenUsageHistory.reduce((sum, entry) => sum + entry.tokens, 0)
+			this.providerRef.deref()?.log(
+				`[TPM/QPM] TPM check: tpm=${tpm}, tokensInWindow=${tokensInWindow}, historyEntries=${Task.tokenUsageHistory.length}${(() => {
+					const recent = Task.tokenUsageHistory.slice(-4)
+					if (recent.length === 0) return ""
+					return `{${recent.map((e, i) => `[${i}] ${e.tokens} @ ${e.timestamp}`).join("; ")}}`
+				})()}`,
+			)
+			if (tokensInWindow >= tpm) {
+				// Find the oldest entry that can be included without exceeding the TPM limit.
+				// We accumulate tokens from newest to oldest, and find the point where adding
+				// more would exceed the threshold. The wait time is calculated based on that entry's timestamp.
+				let cumulativeTokens = 0
+				let cutoffIndex = -1
+
+				for (let i = Task.tokenUsageHistory.length - 1; i >= 0; i--) {
+					const entry = Task.tokenUsageHistory[i]
+					cumulativeTokens += entry.tokens
+					if (cumulativeTokens > tpm) {
+						// Adding this entry would exceed the limit, so we need to wait for it to expire.
+						// The next entry (i+1) is the newest one that fits within the limit.
+						cutoffIndex = i
+						break
+					}
+				}
+
+				// If cutoffIndex is still -1, it means all entries fit within the limit (shouldn't happen here)
+				// Otherwise, we need to wait for the cutoff entry to expire from the window.
+				const entryToWaitFor = Task.tokenUsageHistory[cutoffIndex]
+				const waitMs = Math.max(0, entryToWaitFor.timestamp + winTime - Date.now())
+
+				this.providerRef.deref()?.log(
+					`[TPM/QPM] TPM limit reached: cutoffIndex=${cutoffIndex}, cutoffTs=${entryToWaitFor.timestamp}, cumulativeTokens=${cumulativeTokens}, waitMs=${waitMs}`,
+				)
+
+				if (waitMs > 0) {
+					// Try proactive failover before waiting for TPM limit.
+					const failoverResult = await this.tryFailoverOnRateLimit("tpm")
+					if (failoverResult) {
+						return true // Failover succeeded, caller should retry.
+					}
+
+					const waitSeconds = Math.ceil(waitMs / 1000)
+					for (let i = waitSeconds; i > 0; i--) {
+						const delayMessage = JSON.stringify({ seconds: i })
+						await this.say("api_req_tpm_wait", delayMessage, undefined, true)
+						await delay(1000)
+					}
+					await this.say("api_req_tpm_wait", undefined, undefined, false)
+				}
+				// Clean up again after waiting
+				const afterTpmWait = Date.now()
+				Task.cleanupSlidingWindow(afterTpmWait)
+				this.providerRef.deref()?.log(
+					`[TPM/QPM] TPM wait done: afterWaitTs=${afterTpmWait}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
+				)
+			}
+		}
+
+		return false
 	}
 
 	public async *attemptApiRequest(
 		retryAttempt: number = 0,
-		options: { skipProviderRateLimit?: boolean } = {},
+		options: { skipProviderRateLimit?: boolean; failoverDepth?: number } = {},
 	): ApiStream {
 		const state = await this.providerRef.deref()?.getState()
 
@@ -4003,8 +4226,34 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// Get condensing configuration for automatic triggers.
 		const customCondensingPrompt = state?.customSupportPrompts?.CONDENSE
 
-		if (!options.skipProviderRateLimit) {
-			await this.maybeWaitForProviderRateLimit(retryAttempt)
+		// Track failover depth to prevent infinite loops. Each failover increments
+		// the depth; we cap it at the number of available profiles so we never
+		// cycle back to the original profile in a single request chain.
+		const failoverDepth = options.failoverDepth ?? 0
+		const maxFailoverDepth = (state?.listApiConfigMeta?.length ?? 1) - 1
+
+		// Check TPM/QPM rate limits. If a limit is hit and failover is enabled,
+		// this will try to switch to the next profile instead of waiting.
+		if (failoverDepth < maxFailoverDepth) {
+			const tpmQpmFailover = await this.maybeWaitForTpmQpmRateLimit()
+			if (tpmQpmFailover) {
+				// Successfully switched to next profile, retry with new config.
+				yield* this.attemptApiRequest(0, { failoverDepth: failoverDepth + 1 })
+				return
+			}
+		}
+
+		if (!options.skipProviderRateLimit && retryAttempt === 0) {
+			// Check request frequency rate limit. If a limit is hit and failover is enabled,
+			// this will try to switch to the next profile instead of waiting.
+			if (failoverDepth < maxFailoverDepth) {
+				const providerRateLimitFailover = await this.maybeWaitForProviderRateLimit()
+				if (providerRateLimitFailover) {
+					// Successfully switched to next profile, retry with new config.
+					yield* this.attemptApiRequest(0, { failoverDepth: failoverDepth + 1 })
+					return
+				}
+			}
 		}
 
 		// Update last request time right before making the request so that subsequent
@@ -4219,6 +4468,12 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// allowedFunctionNames for providers (like Gemini) that need to see all tool
 		// definitions in history while restricting callable tools for the current mode.
 		// Only Gemini currently supports this - other providers filter tools normally.
+		/**
+		 * 构建完整的工具数组：原生工具 + 动态 MCP 工具。
+		 * 当 includeAllToolsWithRestrictions 为 true 时，返回所有工具，但同时提供 allowedFunctionNames，
+		 * 供那些（如 Gemini）需要在历史记录中看到全部工具定义、却又需限制当前模式下可调用工具的提供商使用。
+		 * 目前仅 Gemini 支持此行为，其他提供商仍按常规方式过滤工具。
+		 */
 		let allTools: OpenAI.Chat.ChatCompletionTool[] = []
 		let allowedFunctionNames: string[] | undefined
 
@@ -4226,7 +4481,13 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		// but uses allowedFunctionNames to restrict which tools can be called.
 		// Other providers (Anthropic, OpenAI, etc.) don't support this feature yet,
 		// so they continue to receive only the filtered tools for the current mode.
-		const supportsAllowedFunctionNames = apiConfiguration?.apiProvider === "gemini"
+		/**
+		 * Gemini 要求所有工具定义都必须存在，以确保历史记录的兼容性，
+		 * 但会使用 allowedFunctionNames 来限制可调用的工具。
+		 * 其他提供商（如 Anthropic、OpenAI 等）目前尚不支持此功能，
+		 * 因此它们仍仅接收针对当前模式过滤后的工具列表。
+		 */
+		const supportsAllowedFunctionNames = false // apiConfiguration?.apiProvider === "gemini", always be false
 
 		{
 			const provider = this.providerRef.deref()
@@ -4273,6 +4534,14 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		const abortSignal = this.currentRequestAbortController.signal
 		// Reset the flag after using it
 		this.skipPrevResponseIdOnce = false
+
+		// 打印发送给 API 的完整消息内容
+		this.providerRef.deref()?.log(`\nSystem Prompt ======>`)
+		/*this.providerRef.deref()?.log(`${systemPrompt}`)
+		this.providerRef.deref()?.log(`\nConversation History ======>`)
+		this.providerRef.deref()?.log(`${JSON.stringify(cleanConversationHistory, null, 2)}`)
+		this.providerRef.deref()?.log(`\nMeta Data ======>`)
+		this.providerRef.deref()?.log(`${JSON.stringify(metadata, null, 2)}`)*/
 
 		// The provider accepts reasoning items alongside standard messages; cast to the expected parameter type.
 		const stream = this.api.createMessage(
@@ -4323,6 +4592,16 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// Retry the request after handling the context window error
 				yield* this.attemptApiRequest(retryAttempt + 1)
 				return
+			}
+
+			// Try provider failover before normal retry logic.
+			if (failoverDepth < maxFailoverDepth) {
+				const failoverResult = await this.tryFailoverOnApiError(error)
+				if (failoverResult) {
+					// Successfully switched to next profile, retry with new config.
+					yield* this.attemptApiRequest(0, { failoverDepth: failoverDepth + 1 })
+					return
+				}
 			}
 
 			// note that this api_req_failed ask is unique in that we only present this option if the api hasn't streamed any content yet (ie it fails on the first chunk due), as it would allow them to hit a retry button. However if the api failed mid-stream, it could be in any arbitrary state where some tools may have executed, so that error is handled differently and requires cancelling the task entirely.
@@ -4447,6 +4726,170 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 			console.error("Exponential backoff failed:", err)
 		}
+	}
+
+	/**
+	 * Attempt to switch to the next available provider profile when a failure occurs.
+	 * Returns true if failover was performed, false otherwise.
+	 */
+	/**
+	 * Try to failover to the next provider profile when the current one is rate-limited.
+	 * This is called BEFORE waiting for TPM/QPM/rate-limit to expire, so we can proactively
+	 * switch to another profile instead of waiting.
+	 */
+	private async tryFailoverOnRateLimit(reason: "tpm" | "qpm" | "rate_limit"): Promise<boolean> {
+		try {
+			const state = await this.providerRef.deref()?.getState()
+			if (!state) {
+				return false
+			}
+
+			const enableFailover = (state as any).enableFailover
+			const failoverOnRateLimit = (state as any).failoverOnRateLimit
+
+			if (!enableFailover || !failoverOnRateLimit) {
+				return false
+			}
+
+			return await this.executeFailover(state, reason)
+		} catch (err) {
+			console.error(`[Task#${this.taskId}] Failover on rate limit error:`, err)
+			return false
+		}
+	}
+
+	/**
+	 * Try to failover to the next provider profile when an API request fails.
+	 * This is called in the catch block of attemptApiRequest, after the API returns an error.
+	 */
+	private async tryFailoverOnApiError(error: any): Promise<boolean> {
+		try {
+			const state = await this.providerRef.deref()?.getState()
+			if (!state) {
+				return false
+			}
+
+			const enableFailover = (state as any).enableFailover
+			const failoverOnErrors = (state as any).failoverOnErrors
+			const failoverErrorCodes = (state as any).failoverErrorCodes
+			const failoverOnRateLimit = (state as any).failoverOnRateLimit
+
+			if (!enableFailover) {
+				return false
+			}
+
+			// Determine if this error should trigger failover.
+			let shouldFailover = false
+
+			// Check error code matching.
+			if (failoverOnErrors && failoverErrorCodes) {
+				const errorStatus = error?.status
+				if (errorStatus) {
+					const codes = (failoverErrorCodes as string)
+						.split(",")
+						.map((c: string) => c.trim())
+						.filter((c: string) => c.length > 0)
+					if (codes.includes(String(errorStatus))) {
+						shouldFailover = true
+						console.log(
+							`[Task#${this.taskId}] Failover triggered by error status ${errorStatus} matching configured codes: ${codes.join(",")}`,
+						)
+					}
+				}
+			}
+
+			// Check rate limit triggering (429).
+			if (!shouldFailover && failoverOnRateLimit) {
+				const errorStatus = error?.status
+				if (errorStatus === 429) {
+					shouldFailover = true
+					console.log(
+						`[Task#${this.taskId}] Failover triggered by rate limit (429) response`,
+					)
+				}
+			}
+
+			if (!shouldFailover) {
+				return false
+			}
+
+			// Pass the error status code as the reason for the failover message.
+			const reason = error?.status ? String(error.status) : "unknown"
+			return await this.executeFailover(state, reason)
+		} catch (err) {
+			console.error(`[Task#${this.taskId}] Failover on API error:`, err)
+			return false
+		}
+	}
+
+	/**
+	 * Core failover execution: switch to the next provider profile in the ordered list.
+	 */
+	private async executeFailover(state: any, reason: string): Promise<boolean> {
+		const { listApiConfigMeta = [], currentApiConfigName } = state
+
+		// Find the next profile in the ordered list.
+		if (!listApiConfigMeta || listApiConfigMeta.length <= 1) {
+			console.log(
+				`[Task#${this.taskId}] Failover skipped: only one profile available`,
+			)
+			return false
+		}
+
+		const currentIndex = listApiConfigMeta.findIndex(
+			(p: any) => p.name === currentApiConfigName,
+		)
+		if (currentIndex === -1) {
+			return false
+		}
+
+		// Get the next profile (wrap around to the beginning if at the end).
+		const nextIndex = (currentIndex + 1) % listApiConfigMeta.length
+		const nextProfile = listApiConfigMeta[nextIndex]
+
+		if (!nextProfile || nextProfile.name === currentApiConfigName) {
+			console.log(
+				`[Task#${this.taskId}] Failover skipped: no different profile to switch to`,
+			)
+			return false
+		}
+
+		console.log(
+			`[Task#${this.taskId}] Failing over from "${currentApiConfigName}" to "${nextProfile.name}"`,
+		)
+
+		// Activate the next profile.
+		const provider = this.providerRef.deref()
+		if (provider) {
+			await provider.setProviderProfile(nextProfile.name)
+
+			// Update this task's API configuration to match the new profile.
+			const newState = await provider.getState()
+			if (newState?.apiConfiguration) {
+				this.updateApiConfiguration(newState.apiConfiguration)
+			}
+
+			// Clear the global TPM/QPM sliding window data since the new profile
+			// has its own independent rate limit quota. Without this, the new
+			// profile would immediately appear to be rate-limited by the previous
+			// profile's usage history.
+			Task.requestTimestamps = []
+			Task.tokenUsageHistory = []
+
+			// Notify the user about the failover.
+			await (this.say as any)(
+				"api_req_failover",
+				JSON.stringify({
+					from: currentApiConfigName,
+					to: nextProfile.name,
+					reason: reason,
+				}),
+			)
+
+			return true
+		}
+
+		return false
 	}
 
 	// Checkpoints

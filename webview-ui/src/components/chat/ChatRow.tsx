@@ -182,9 +182,15 @@ export const ChatRowContent = ({
 }: ChatRowContentProps) => {
 	const { t, i18n } = useTranslation()
 
-	const { mcpServers, alwaysAllowMcp, currentCheckpoint, mode, apiConfiguration, clineMessages, currentTaskItem } =
+	const { mcpServers, alwaysAllowMcp, currentCheckpoint, mode, apiConfiguration, clineMessages, currentTaskItem, currentApiConfigName } =
 		useExtensionState()
-	const { info: model } = useSelectedModel(apiConfiguration)
+	const { info: model, id: currentModelId } = useSelectedModel(apiConfiguration)
+
+	// Use message-level apiConfigName and modelId when available (preserves history),
+	// falling back to current global state for backward compatibility with older messages.
+	const displayApiConfigName = message.apiConfigName ?? currentApiConfigName
+	const displayModelId = message.modelId ?? currentModelId
+
 	const [isEditing, setIsEditing] = useState(false)
 	const [editedContent, setEditedContent] = useState("")
 	const [editMode, setEditMode] = useState<Mode>(mode || "code")
@@ -303,8 +309,8 @@ export const ChatRowContent = ({
 					),
 					<span style={{ color: normalColor, fontWeight: "bold" }}>
 						{mcpServerUse.type === "use_mcp_tool"
-							? t("chat:mcp.wantsToUseTool", { serverName: mcpServerUse.serverName })
-							: t("chat:mcp.wantsToAccessResource", { serverName: mcpServerUse.serverName })}
+							? t("chat:mcp.wantsToUseTool", { serverName: mcpServerUse.serverName, configProfile: displayApiConfigName, model: displayModelId })
+							: t("chat:mcp.wantsToAccessResource", { serverName: mcpServerUse.serverName, configProfile: displayApiConfigName, model: displayModelId })}
 					</span>,
 				]
 			case "completion_result":
@@ -316,6 +322,32 @@ export const ChatRowContent = ({
 				]
 			case "api_req_rate_limit_wait":
 				return []
+			case "api_req_failover": {
+				const failoverData = (() => {
+					if (!message.text) return null
+					try { return JSON.parse(message.text) } catch { return null }
+				})()
+				const reason = failoverData?.reason
+				let titleText: string
+				if (reason === "tpm") {
+					titleText = t("chat:apiRequest.tpmFailover")
+				} else if (reason === "qpm") {
+					titleText = t("chat:apiRequest.qpmFailover")
+				} else if (reason === "rate_limit") {
+					titleText = t("chat:apiRequest.rateLimitFailover")
+				} else if (reason && /^\d{3}$/.test(reason)) {
+					titleText = `「${reason}」${t("chat:apiRequest.failover")}`
+				} else {
+					titleText = t("chat:apiRequest.failover")
+				}
+				return [
+					<span
+						className="codicon codicon-arrow-swap"
+						style={{ color: normalColor, marginBottom: "-1.5px" }}
+					/>,
+					<span style={{ color: normalColor, fontWeight: "bold" }}>{titleText}</span>,
+				]
+			}
 			case "api_req_retry_delayed":
 				return []
 			case "api_req_started":
@@ -371,7 +403,7 @@ export const ChatRowContent = ({
 			case "followup":
 				return [
 					<MessageCircleQuestionMark className="w-4 shrink-0" aria-label="Question icon" />,
-					<span style={{ color: normalColor, fontWeight: "bold" }}>{t("chat:questions.hasQuestion")}</span>,
+					<span style={{ color: normalColor, fontWeight: "bold" }}>{t("chat:questions.hasQuestion", { configProfile: displayApiConfigName, model: displayModelId })}</span>,
 				]
 			default:
 				return [null, null]
@@ -448,7 +480,7 @@ export const ChatRowContent = ({
 							<div style={headerStyle}>
 								<FileDiff className="w-4 shrink-0" aria-label="Batch diff icon" />
 								<span style={{ fontWeight: "bold" }}>
-									{t("chat:fileOperations.wantsToApplyBatchChanges")}
+									{t("chat:fileOperations.wantsToApplyBatchChanges", { configProfile: displayApiConfigName, model: displayModelId })}
 								</span>
 							</div>
 							<BatchDiffApproval files={tool.batchDiffs} ts={message.ts} />
@@ -538,13 +570,13 @@ export const ChatRowContent = ({
 								<Trans
 									i18nKey="chat:codebaseSearch.wantsToSearchWithPath"
 									components={{ code: <code></code> }}
-									values={{ query: tool.query, path: tool.path }}
+									values={{ query: tool.query, path: tool.path, configProfile: displayApiConfigName, model: displayModelId }}
 								/>
 							) : (
 								<Trans
 									i18nKey="chat:codebaseSearch.wantsToSearch"
 									components={{ code: <code></code> }}
-									values={{ query: tool.query }}
+									values={{ query: tool.query, configProfile: displayApiConfigName, model: displayModelId }}
 								/>
 							)}
 						</span>
@@ -568,7 +600,7 @@ export const ChatRowContent = ({
 							<div style={headerStyle}>
 								<Eye className="w-4 shrink-0" aria-label="View files icon" />
 								<span style={{ fontWeight: "bold" }}>
-									{t("chat:fileOperations.wantsToReadMultiple")}
+									{t("chat:fileOperations.wantsToReadMultiple", { configProfile: displayApiConfigName, model: displayModelId })}
 								</span>
 							</div>
 							<BatchFilePermission
@@ -594,6 +626,8 @@ export const ChatRowContent = ({
 										: tool.additionalFileCount && tool.additionalFileCount > 0
 											? t("chat:fileOperations.wantsToReadAndXMore", {
 													count: tool.additionalFileCount,
+													configProfile: displayApiConfigName,
+													model: displayModelId,
 												})
 											: t("chat:fileOperations.wantsToRead")
 									: t("chat:fileOperations.didRead")}
@@ -633,7 +667,7 @@ export const ChatRowContent = ({
 						<div style={headerStyle}>
 							{toolIcon("book")}
 							<span style={{ fontWeight: "bold" }}>
-								{message.type === "ask" ? t("chat:skill.wantsToLoad") : t("chat:skill.didLoad")}
+								{message.type === "ask" ? t("chat:skill.wantsToLoad", { configProfile: displayApiConfigName, model: displayModelId }) : t("chat:skill.didLoad", { configProfile: displayApiConfigName, model: displayModelId })}
 							</span>
 						</div>
 						<div
@@ -863,7 +897,7 @@ export const ChatRowContent = ({
 								<Trans
 									i18nKey="chat:subtasks.wantsToCreate"
 									components={{ code: <code>{tool.mode}</code> }}
-									values={{ mode: tool.mode }}
+									values={{ mode: tool.mode, configProfile: displayApiConfigName, model: displayModelId }}
 								/>
 							</span>
 						</div>
@@ -889,7 +923,7 @@ export const ChatRowContent = ({
 					<>
 						<div style={headerStyle}>
 							{toolIcon("check-all")}
-							<span style={{ fontWeight: "bold" }}>{t("chat:subtasks.wantsToFinish")}</span>
+							<span style={{ fontWeight: "bold" }}>{t("chat:subtasks.wantsToFinish", { configProfile: displayApiConfigName, model: displayModelId })}</span>
 						</div>
 						<div className="text-muted-foreground pl-6">
 							<MarkdownBlock markdown={t("chat:subtasks.completionInstructions")} />
@@ -904,8 +938,8 @@ export const ChatRowContent = ({
 							{toolIcon("play")}
 							<span style={{ fontWeight: "bold" }}>
 								{message.type === "ask"
-									? t("chat:slashCommand.wantsToRun")
-									: t("chat:slashCommand.didRun")}
+									? t("chat:slashCommand.wantsToRun", { configProfile: displayApiConfigName, model: displayModelId })
+									: t("chat:slashCommand.didRun", { configProfile: displayApiConfigName, model: displayModelId })}
 							</span>
 						</div>
 						<div
@@ -1018,6 +1052,8 @@ export const ChatRowContent = ({
 							message={message.text || ""}
 							expandable={true}
 							showCopyButton={true}
+							apiConfigName={displayApiConfigName}
+							modelId={displayModelId}
 						/>
 					)
 				case "subtask_result":
@@ -1092,6 +1128,8 @@ export const ChatRowContent = ({
 											: undefined
 									}
 									errorDetails={apiReqStreamingFailedMessage}
+									apiConfigName={displayApiConfigName}
+									modelId={displayModelId}
 								/>
 							)}
 						</>
@@ -1147,9 +1185,30 @@ export const ChatRowContent = ({
 							docsURL={docsURL}
 							additionalContent={retryInfo}
 							errorDetails={rawError}
+							apiConfigName={displayApiConfigName}
+							modelId={displayModelId}
 						/>
 					)
-				case "api_req_rate_limit_wait": {
+				case "api_req_failover": {
+					const failoverData = (() => {
+						if (!message.text) return null
+						try { return JSON.parse(message.text) } catch { return null }
+					})()
+					return (
+						<div style={{ ...headerStyle, marginBottom: 0 }}>
+							{icon}
+							{title}
+							{failoverData && (
+								<span style={{ color: normalColor }}>
+									{failoverData.from} → {failoverData.to}
+								</span>
+							)}
+						</div>
+					)
+				}
+				case "api_req_rate_limit_wait":
+				case "api_req_tpm_wait":
+				case "api_req_qpm_wait": {
 					const isWaiting = message.partial === true
 
 					const waitSeconds = (() => {
@@ -1162,6 +1221,14 @@ export const ChatRowContent = ({
 						}
 					})()
 
+					// Select the appropriate translation key based on the message type
+					const translationKey =
+						message.say === "api_req_tpm_wait"
+							? "chat:apiRequest.tpmWait"
+							: message.say === "api_req_qpm_wait"
+								? "chat:apiRequest.qpmWait"
+								: "chat:apiRequest.rateLimitWait"
+
 					return isWaiting && waitSeconds !== undefined ? (
 						<div
 							className={`group text-sm transition-opacity opacity-100`}
@@ -1172,7 +1239,7 @@ export const ChatRowContent = ({
 							}}>
 							<div style={{ display: "flex", alignItems: "center", gap: "10px", flexGrow: 1 }}>
 								<ProgressIndicator />
-								<span style={{ color: normalColor }}>{t("chat:apiRequest.rateLimitWait")}</span>
+								<span style={{ color: normalColor }}>{t(translationKey)}</span>
 							</div>
 							<span className="text-xs font-light text-vscode-descriptionForeground">{waitSeconds}s</span>
 						</div>
@@ -1185,7 +1252,7 @@ export const ChatRowContent = ({
 						<div className="group">
 							<div style={headerStyle}>
 								<MessageCircle className="w-4 shrink-0" aria-label="Speech bubble icon" />
-								<span style={{ fontWeight: "bold" }}>{t("chat:text.rooSaid")}</span>
+								<span style={{ fontWeight: "bold" }}>{t("chat:text.rooSaid", { configProfile: displayApiConfigName, model: displayModelId })}</span>
 								<div style={{ flexGrow: 1 }} />
 								<OpenMarkdownPreviewButton markdown={message.text} />
 							</div>
@@ -1301,6 +1368,8 @@ export const ChatRowContent = ({
 								title={t("chat:modelResponseIncomplete")}
 								message={t("chat:modelResponseErrors.noToolsUsed")}
 								errorDetails={t("chat:modelResponseErrors.noToolsUsedDetails")}
+								apiConfigName={displayApiConfigName}
+								modelId={displayModelId}
 							/>
 						)
 					}
@@ -1312,13 +1381,15 @@ export const ChatRowContent = ({
 								title={t("chat:modelResponseIncomplete")}
 								message={t("chat:modelResponseErrors.noAssistantMessages")}
 								errorDetails={t("chat:modelResponseErrors.noAssistantMessagesDetails")}
+								apiConfigName={displayApiConfigName}
+								modelId={displayModelId}
 							/>
 						)
 					}
 
 					// Fallback for generic errors
 					return (
-						<ErrorRow type="error" message={message.text || t("chat:error")} errorDetails={message.text} />
+						<ErrorRow type="error" message={message.text || t("chat:error")} errorDetails={message.text} apiConfigName={displayApiConfigName} modelId={displayModelId} />
 					)
 				case "completion_result":
 					return (
@@ -1417,7 +1488,7 @@ export const ChatRowContent = ({
 												color: "var(--vscode-foreground)",
 												marginBottom: "-1.5px",
 											}}></span>
-										<span style={{ fontWeight: "bold" }}>{t("chat:slashCommand.didRun")}</span>
+										<span style={{ fontWeight: "bold" }}>{t("chat:slashCommand.didRun", { configProfile: displayApiConfigName, model: displayModelId })}</span>
 									</div>
 									<div className="pl-6">
 										<ToolUseBlock>
@@ -1510,7 +1581,7 @@ export const ChatRowContent = ({
 							return (
 								<div style={headerStyle}>
 									<FileCode2 className="w-4 shrink-0" aria-label="Read command output icon" />
-									<span style={{ fontWeight: "bold" }}>{t("chat:readCommandOutput.title")}</span>
+									<span style={{ fontWeight: "bold" }}>{t("chat:readCommandOutput.title", { configProfile: displayApiConfigName, model: displayModelId })}</span>
 									{infoText && (
 										<span
 											className="text-xs ml-1"
@@ -1580,7 +1651,7 @@ export const ChatRowContent = ({
 		case "ask":
 			switch (message.ask) {
 				case "mistake_limit_reached":
-					return <ErrorRow type="mistake_limit" message={message.text || ""} errorDetails={message.text} />
+					return <ErrorRow type="mistake_limit" message={message.text || ""} errorDetails={message.text} apiConfigName={displayApiConfigName} modelId={displayModelId} />
 				case "command":
 					return (
 						<CommandExecution

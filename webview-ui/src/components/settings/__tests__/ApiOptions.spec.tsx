@@ -95,10 +95,24 @@ vi.mock("@/components/ui", () => ({
 	Popover: ({ children, _open, _onOpenChange }: any) => <div className="popover-mock">{children}</div>,
 	PopoverContent: ({ children, _className }: any) => <div className="popover-content-mock">{children}</div>,
 	PopoverTrigger: ({ children, _asChild }: any) => <div className="popover-trigger-mock">{children}</div>,
-	Slider: ({ value, onChange }: any) => (
+	Slider: ({ value, onValueChange }: any) => (
 		<div data-testid="slider">
-			<input type="range" value={value || 0} onChange={(e) => onChange(parseFloat(e.target.value))} />
+			<input
+				type="range"
+				value={Array.isArray(value) ? value[0] : (value || 0)}
+				onChange={(e) => onValueChange && onValueChange([parseFloat(e.target.value)])}
+			/>
 		</div>
+	),
+	Input: ({ value, onChange, type, min, className, placeholder }: any) => (
+		<input
+			type={type || "text"}
+			value={value}
+			onChange={onChange}
+			min={min}
+			className={className}
+			placeholder={placeholder}
+		/>
 	),
 	SearchableSelect: ({ value, onValueChange, options, placeholder, "data-testid": dataTestId }: any) => (
 		<div className="searchable-select-mock" data-testid={dataTestId || "provider-popover-trigger"}>
@@ -322,17 +336,6 @@ describe("ApiOptions", () => {
 			expect(screen.getByTestId("reasoning-budget")).toBeInTheDocument()
 		})
 
-		it("should show ThinkingBudget for Vertex models that support thinking", () => {
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "vertex",
-					apiModelId: "claude-3-7-sonnet@20250219:thinking",
-				},
-			})
-
-			expect(screen.getByTestId("reasoning-budget")).toBeInTheDocument()
-		})
-
 		it("should not show ThinkingBudget for models that don't support thinking", () => {
 			renderApiOptions({
 				apiConfiguration: {
@@ -510,183 +513,5 @@ describe("ApiOptions", () => {
 				}),
 			)
 		})
-	})
-
-	describe("LiteLLM provider tests", () => {
-		it("renders LiteLLM component when provider is selected", () => {
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "litellm",
-					litellmBaseUrl: "http://localhost:4000",
-					litellmApiKey: "test-key",
-				},
-			})
-
-			expect(screen.getByTestId("litellm-provider")).toBeInTheDocument()
-			expect(screen.getByTestId("litellm-base-url")).toHaveValue("http://localhost:4000")
-			expect(screen.getByTestId("litellm-api-key")).toHaveValue("test-key")
-		})
-
-		it("calls setApiConfigurationField when LiteLLM inputs change", () => {
-			const mockSetApiConfigurationField = vi.fn()
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "litellm",
-				},
-				setApiConfigurationField: mockSetApiConfigurationField,
-			})
-
-			const baseUrlInput = screen.getByTestId("litellm-base-url")
-			const apiKeyInput = screen.getByTestId("litellm-api-key")
-
-			fireEvent.change(baseUrlInput, { target: { value: "http://new-url:8000" } })
-			fireEvent.change(apiKeyInput, { target: { value: "new-api-key" } })
-
-			expect(mockSetApiConfigurationField).toHaveBeenCalledWith("litellmBaseUrl", "http://new-url:8000")
-			expect(mockSetApiConfigurationField).toHaveBeenCalledWith("litellmApiKey", "new-api-key")
-		})
-
-		it("shows refresh models button for LiteLLM", () => {
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "litellm",
-					litellmBaseUrl: "http://localhost:4000",
-					litellmApiKey: "test-key",
-				},
-			})
-
-			expect(screen.getByTestId("litellm-refresh-models")).toBeInTheDocument()
-		})
-
-		it("does not render LiteLLM component when other provider is selected", () => {
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "anthropic",
-				},
-			})
-
-			expect(screen.queryByTestId("litellm-provider")).not.toBeInTheDocument()
-		})
-	})
-
-	describe("Roo provider tests", () => {
-		it("shows balance display when authenticated", () => {
-			// Mock useExtensionState to return authenticated state
-			const useExtensionStateMock = vi.spyOn(ExtensionStateContext, "useExtensionState")
-			useExtensionStateMock.mockReturnValue({
-				cloudIsAuthenticated: true,
-				organizationAllowList: { providers: {} },
-			} as any)
-
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "roo",
-				},
-			})
-
-			expect(screen.getByTestId("roo-balance-display")).toBeInTheDocument()
-		})
-
-		it("does not show balance display when not authenticated", () => {
-			// Mock useExtensionState to return unauthenticated state
-			const useExtensionStateMock = vi.spyOn(ExtensionStateContext, "useExtensionState")
-			useExtensionStateMock.mockReturnValue({
-				cloudIsAuthenticated: false,
-				organizationAllowList: { providers: {} },
-			} as any)
-
-			renderApiOptions({
-				apiConfiguration: {
-					apiProvider: "roo",
-				},
-			})
-
-			expect(screen.queryByTestId("roo-balance-display")).not.toBeInTheDocument()
-		})
-
-		it("pins roo provider to the top when not on welcome screen", () => {
-			// Mock useExtensionState to ensure no filtering
-			const useExtensionStateMock = vi.spyOn(ExtensionStateContext, "useExtensionState")
-			useExtensionStateMock.mockReturnValue({
-				cloudIsAuthenticated: false,
-				organizationAllowList: { providers: {} },
-			} as any)
-
-			renderApiOptions({
-				apiConfiguration: {},
-				fromWelcomeView: false,
-			})
-
-			const providerSelectContainer = screen.getByTestId("provider-select")
-			const providerSelect = providerSelectContainer.querySelector("select") as HTMLSelectElement
-			const options = Array.from(providerSelect.querySelectorAll("option"))
-
-			// Filter out the placeholder option (empty value)
-			const providerOptions = options.filter((opt) => opt.value !== "")
-
-			// Find the roo option
-			const rooOption = providerOptions.find((opt) => opt.value === "roo")
-
-			// If roo is available, verify it's pinned to the top
-			if (rooOption) {
-				expect(providerOptions[0].value).toBe("roo")
-			}
-
-			useExtensionStateMock.mockRestore()
-		})
-
-		it("filters out roo provider on welcome screen", () => {
-			// Mock useExtensionState to ensure no filtering
-			const useExtensionStateMock = vi.spyOn(ExtensionStateContext, "useExtensionState")
-			useExtensionStateMock.mockReturnValue({
-				cloudIsAuthenticated: false,
-				organizationAllowList: { providers: {} },
-			} as any)
-
-			renderApiOptions({
-				apiConfiguration: {},
-				fromWelcomeView: true,
-			})
-
-			const providerSelectContainer = screen.getByTestId("provider-select")
-			const providerSelect = providerSelectContainer.querySelector("select") as HTMLSelectElement
-			const options = Array.from(providerSelect.querySelectorAll("option"))
-
-			// Filter out the placeholder option (empty value)
-			const providerOptions = options.filter((opt) => opt.value !== "")
-
-			// Check that roo is NOT in the list when on welcome screen
-			const rooOption = providerOptions.find((opt) => opt.value === "roo")
-			expect(rooOption).toBeUndefined()
-
-			useExtensionStateMock.mockRestore()
-		})
-	})
-
-	it("renders retired provider message and hides provider-specific forms", () => {
-		renderApiOptions({
-			apiConfiguration: {
-				apiProvider: "groq",
-			},
-		})
-
-		expect(screen.getByTestId("retired-provider-message")).toHaveTextContent(
-			"settings:providers.retiredProviderMessage",
-		)
-		expect(screen.queryByTestId("litellm-provider")).not.toBeInTheDocument()
-	})
-
-	it("does not reintroduce retired providers into active provider options", () => {
-		renderApiOptions({
-			apiConfiguration: {
-				apiProvider: "groq",
-			},
-		})
-
-		const providerSelectContainer = screen.getByTestId("provider-select")
-		const providerSelect = providerSelectContainer.querySelector("select") as HTMLSelectElement
-		const providerOptions = Array.from(providerSelect.querySelectorAll("option")).map((option) => option.value)
-
-		expect(providerOptions).not.toContain("groq")
 	})
 })

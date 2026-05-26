@@ -6,7 +6,7 @@ describe("organizationFilters", () => {
 	const mockProviders = [
 		{ value: "anthropic", label: "Anthropic" },
 		{ value: "openai", label: "OpenAI" },
-		{ value: "gemini", label: "Gemini" },
+		{ value: "deepseek", label: "DeepSeek" },
 	]
 
 	const mockModels: Record<string, ModelInfo> = {
@@ -35,13 +35,13 @@ describe("organizationFilters", () => {
 				allowAll: false,
 				providers: {
 					anthropic: { allowAll: true },
-					gemini: { allowAll: true },
+					deepseek: { allowAll: true },
 				},
 			}
 			const result = filterProviders(mockProviders, allowList)
 			expect(result).toHaveLength(2)
 			expect(result).toContainEqual({ value: "anthropic", label: "Anthropic" })
-			expect(result).toContainEqual({ value: "gemini", label: "Gemini" })
+			expect(result).toContainEqual({ value: "deepseek", label: "DeepSeek" })
 		})
 	})
 

@@ -6,13 +6,10 @@ const MODEL_LOGOS = [
 	"OpenRouter",
 	"Anthropic",
 	"OpenAI",
-	"Gemini",
 	"Grok",
-	"Bedrock",
 	"Moonshot",
 	"Qwen",
 	"Kimi",
-	"Mistral",
 	"Ollama",
 ]
 const MODE_EXAMPLES = [

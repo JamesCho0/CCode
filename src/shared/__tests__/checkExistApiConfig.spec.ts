@@ -43,27 +43,12 @@ describe("checkExistKey", () => {
 		const config: ProviderSettings = {
 			apiKey: undefined,
 			openRouterApiKey: undefined,
-			awsRegion: undefined,
-			vertexProjectId: undefined,
 			openAiApiKey: undefined,
 			ollamaModelId: undefined,
-			lmStudioModelId: undefined,
-			geminiApiKey: undefined,
 			openAiNativeApiKey: undefined,
 			deepSeekApiKey: undefined,
-			moonshotApiKey: undefined,
-			mistralApiKey: undefined,
-			vsCodeLmModelSelector: undefined,
-			requestyApiKey: undefined,
 		}
 		expect(checkExistKey(config)).toBe(false)
-	})
-
-	it("should return true for fake-ai provider without API key", () => {
-		const config: ProviderSettings = {
-			apiProvider: "fake-ai",
-		}
-		expect(checkExistKey(config)).toBe(true)
 	})
 
 	it("should return true for openai-codex provider without API key", () => {
@@ -76,13 +61,6 @@ describe("checkExistKey", () => {
 	it("should return true for qwen-code provider without API key", () => {
 		const config: ProviderSettings = {
 			apiProvider: "qwen-code",
-		}
-		expect(checkExistKey(config)).toBe(true)
-	})
-
-	it("should return true for roo provider without API key", () => {
-		const config: ProviderSettings = {
-			apiProvider: "roo",
 		}
 		expect(checkExistKey(config)).toBe(true)
 	})

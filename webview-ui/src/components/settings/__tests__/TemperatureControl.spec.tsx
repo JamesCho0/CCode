@@ -6,14 +6,20 @@ import { TemperatureControl } from "../TemperatureControl"
 
 vi.mock("@/components/ui", () => ({
 	...vi.importActual("@/components/ui"),
-	Slider: ({ value, onValueChange, "data-testid": dataTestId }: any) => (
+	Slider: ({ value, onValueChange, disabled, "data-testid": dataTestId }: any) => (
 		<input
 			type="range"
 			value={value[0]}
 			onChange={(e) => onValueChange([parseFloat(e.target.value)])}
+			disabled={disabled}
 			data-testid={dataTestId}
 			role="slider"
 		/>
+	),
+	StandardTooltip: ({ children, content }: any) => (
+		<div data-testid="standard-tooltip" title={content}>
+			{children}
+		</div>
 	),
 }))
 
@@ -40,7 +46,15 @@ describe("TemperatureControl", () => {
 
 		const checkbox = screen.getByRole("checkbox")
 		expect(checkbox).not.toBeChecked()
-		expect(screen.queryByRole("textbox")).not.toBeInTheDocument()
+
+		// Slider is always rendered, but disabled when checkbox is unchecked
+		const slider = screen.getByRole("slider")
+		expect(slider).toBeInTheDocument()
+		expect(slider).toBeDisabled()
+
+		// Tooltip should be present
+		const tooltip = screen.getByTestId("standard-tooltip")
+		expect(tooltip).toBeInTheDocument()
 	})
 
 	it("renders with custom temperature enabled", () => {
@@ -50,9 +64,10 @@ describe("TemperatureControl", () => {
 		const checkbox = screen.getByRole("checkbox")
 		expect(checkbox).toBeChecked()
 
-		const input = screen.getByRole("slider")
-		expect(input).toBeInTheDocument()
-		expect(input).toHaveValue("0.7")
+		const slider = screen.getByRole("slider")
+		expect(slider).toBeInTheDocument()
+		expect(slider).not.toBeDisabled()
+		expect(slider).toHaveValue("0.7")
 	})
 
 	it("updates when checkbox is toggled", async () => {

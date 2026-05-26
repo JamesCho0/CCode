@@ -1,5 +1,3 @@
-import { VSCodeLink } from "@vscode/webview-ui-toolkit/react"
-
 import type { ModelInfo } from "@roo-code/types"
 
 import { formatPrice } from "@src/utils/formatPrice"
@@ -19,19 +17,19 @@ type ModelInfoViewProps = {
 
 export const ModelInfoView = ({
 	apiProvider,
-	selectedModelId,
 	modelInfo,
 	isDescriptionExpanded,
 	setIsDescriptionExpanded,
 	hidePricing,
 }: ModelInfoViewProps) => {
-	const { t } = useAppTranslation()
+	const { t, i18n } = useAppTranslation()
+	const currentLanguage = i18n.language
 
 	// Show tiered pricing table for OpenAI Native when model supports non-standard tiers
 	const allowedTierNames =
 		modelInfo?.tiers?.filter((t) => t.name === "flex" || t.name === "priority")?.map((t) => t.name) ?? []
 	const shouldShowTierPricingTable = apiProvider === "openai-native" && allowedTierNames.length > 0
-	const fmt = (n?: number) => (typeof n === "number" ? `${formatPrice(n)}` : "—")
+	const fmt = (n?: number) => (typeof n === "number" ? `${formatPrice(n, currentLanguage)}` : "—")
 
 	const baseInfoItems = [
 		typeof modelInfo?.contextWindow === "number" && modelInfo.contextWindow > 0 && (
@@ -56,43 +54,31 @@ export const ModelInfoView = ({
 			supportsLabel={t("settings:modelInfo.supportsPromptCache")}
 			doesNotSupportLabel={t("settings:modelInfo.noPromptCache")}
 		/>,
-		apiProvider === "gemini" && (
-			<span className="italic">
-				{selectedModelId.includes("pro-preview")
-					? t("settings:modelInfo.gemini.billingEstimate")
-					: t("settings:modelInfo.gemini.freeRequests", {
-							count: selectedModelId && selectedModelId.includes("flash") ? 15 : 2,
-						})}{" "}
-				<VSCodeLink href="https://ai.google.dev/pricing" className="text-sm">
-					{t("settings:modelInfo.gemini.pricingDetails")}
-				</VSCodeLink>
-			</span>
-		),
 	].filter(Boolean)
 
 	const priceInfoItems = [
 		modelInfo?.inputPrice !== undefined && (
 			<>
 				<span className="font-medium">{t("settings:modelInfo.inputPrice")}:</span>{" "}
-				{formatPrice(modelInfo.inputPrice)} / 1M tokens
+				{formatPrice(modelInfo.inputPrice, currentLanguage)} / 1M tokens
 			</>
 		),
 		modelInfo?.outputPrice !== undefined && (
 			<>
 				<span className="font-medium">{t("settings:modelInfo.outputPrice")}:</span>{" "}
-				{formatPrice(modelInfo.outputPrice)} / 1M tokens
+				{formatPrice(modelInfo.outputPrice, currentLanguage)} / 1M tokens
 			</>
 		),
 		modelInfo?.supportsPromptCache && modelInfo.cacheReadsPrice && (
 			<>
 				<span className="font-medium">{t("settings:modelInfo.cacheReadsPrice")}:</span>{" "}
-				{formatPrice(modelInfo.cacheReadsPrice || 0)} / 1M tokens
+				{formatPrice(modelInfo.cacheReadsPrice || 0, currentLanguage)} / 1M tokens
 			</>
 		),
 		modelInfo?.supportsPromptCache && modelInfo.cacheWritesPrice && (
 			<>
 				<span className="font-medium">{t("settings:modelInfo.cacheWritesPrice")}:</span>{" "}
-				{formatPrice(modelInfo.cacheWritesPrice || 0)} / 1M tokens
+				{formatPrice(modelInfo.cacheWritesPrice || 0, currentLanguage)} / 1M tokens
 			</>
 		),
 	].filter(Boolean)

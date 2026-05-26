@@ -438,14 +438,6 @@ export async function addCustomInstructions(
 		}
 	}
 
-	// Add language preference if provided
-	if (options.language) {
-		const languageName = isLanguage(options.language) ? LANGUAGES[options.language] : options.language
-		sections.push(
-			`Language Preference:\nYou should always speak and think in the "${languageName}" (${options.language}) language unless the user gives you instructions below to do otherwise.`,
-		)
-	}
-
 	// Add global instructions first
 	if (typeof globalCustomInstructions === "string" && globalCustomInstructions.trim()) {
 		sections.push(`Global Instructions:\n${globalCustomInstructions.trim()}`)
@@ -493,13 +485,22 @@ export async function addCustomInstructions(
 
 	const joinedSections = sections.join("\n\n")
 
-	return joinedSections
+/*	return joinedSections
 		? `
 ====
 
 USER'S CUSTOM INSTRUCTIONS
 
 The following additional instructions are provided by the user, and should be followed to the best of your ability.
+
+${joinedSections}
+`
+		: ""*/
+	return joinedSections
+		? `
+====
+
+用户自定义规则（以下附加规则由用户提供，你应尽最大努力予以遵守）
 
 ${joinedSections}
 `

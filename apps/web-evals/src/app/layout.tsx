@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Geist, Geist_Mono } from "next/font/google"
+import localFont from "next/font/local"
 
 import { ThemeProvider, ReactQueryProvider } from "@/components/providers"
 import { Toaster } from "@/components/ui"
@@ -7,8 +7,17 @@ import { Header } from "@/components/layout/header"
 
 import "./globals.css"
 
-const fontSans = Geist({ variable: "--font-sans", subsets: ["latin"] })
-const fontMono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] })
+const fontSans = localFont({
+	src: "../../public/fonts/Geist-Variable.woff2",
+	variable: "--font-sans",
+	display: "swap",
+})
+
+const fontMono = localFont({
+	src: "../../public/fonts/GeistMono-Variable.woff2",
+	variable: "--font-mono",
+	display: "swap",
+})
 
 export const metadata: Metadata = {
 	title: "Roo Code Evals",

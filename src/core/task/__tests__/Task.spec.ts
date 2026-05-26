@@ -952,7 +952,7 @@ describe("Cline", () => {
 			beforeEach(() => {
 				vi.clearAllMocks()
 				// Reset the global timestamp before each test
-				Task.resetGlobalApiRequestTime()
+				Task.resetGlobalRateLimitState()
 
 				mockApiConfig = {
 					apiProvider: "anthropic",
@@ -989,7 +989,7 @@ describe("Cline", () => {
 
 			afterEach(() => {
 				// Clean up the global state after each test
-				Task.resetGlobalApiRequestTime()
+				Task.resetGlobalRateLimitState()
 			})
 
 			it("should enforce rate limiting across parent and subtask", async () => {

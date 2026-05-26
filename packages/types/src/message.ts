@@ -121,7 +121,9 @@ export function isNonBlockingAsk(ask: ClineAsk): ask is NonBlockingAsk {
  * - `api_req_finished`: Indicates an API request has completed successfully
  * - `api_req_retried`: Indicates an API request is being retried after a failure
  * - `api_req_retry_delayed`: Indicates an API request retry has been delayed
- * - `api_req_rate_limit_wait`: Indicates a configured rate-limit wait (not an error)
+ * - `api_req_rate_limit_wait`: Indicates a configured rate-limit wait (not an error, provider-level)
+ * - `api_req_tpm_wait`: Indicates waiting for TPM (Tokens Per Minute) rate limit to reset
+ * - `api_req_qpm_wait`: Indicates waiting for QPM (Queries Per Minute) rate limit to reset
  * - `api_req_deleted`: Indicates an API request has been deleted/cancelled
  * - `text`: General text message or assistant response
  * - `reasoning`: Assistant's reasoning or thought process (often hidden from user)
@@ -148,7 +150,10 @@ export const clineSays = [
 	"api_req_retried",
 	"api_req_retry_delayed",
 	"api_req_rate_limit_wait",
+	"api_req_tpm_wait",
+	"api_req_qpm_wait",
 	"api_req_deleted",
+	"api_req_failover",
 	"text",
 	"image",
 	"reasoning",
@@ -271,6 +276,18 @@ export const clineMessageSchema = z.object({
 	isProtected: z.boolean().optional(),
 	apiProtocol: z.union([z.literal("openai"), z.literal("anthropic")]).optional(),
 	isAnswered: z.boolean().optional(),
+	/**
+	 * The API configuration profile name at the time this message was created.
+	 * Stored on the message to preserve the original value in history,
+	 * preventing it from changing when the active profile is switched.
+	 */
+	apiConfigName: z.string().optional(),
+	/**
+	 * The model ID at the time this message was created.
+	 * Stored on the message to preserve the original value in history,
+	 * preventing it from changing when the model is switched.
+	 */
+	modelId: z.string().optional(),
 })
 
 export type ClineMessage = z.infer<typeof clineMessageSchema>

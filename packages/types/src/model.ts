@@ -81,17 +81,17 @@ export const modelInfoSchema = z.object({
 	promptCacheRetention: z.enum(["in_memory", "24h"]).optional(),
 	// Capability flag to indicate whether the model supports an output verbosity parameter
 	supportsVerbosity: z.boolean().optional(),
-	supportsReasoningBudget: z.boolean().optional(),
+	supportsReasoningBudget: z.boolean().optional(), // 是否支持思考预算模式
 	// Capability flag to indicate whether the model supports simple on/off binary reasoning
-	supportsReasoningBinary: z.boolean().optional(),
+	supportsReasoningBinary: z.boolean().optional(), // 是否支持二进制开关模式
 	// Capability flag to indicate whether the model supports temperature parameter
 	supportsTemperature: z.boolean().optional(),
 	defaultTemperature: z.number().optional(),
-	requiredReasoningBudget: z.boolean().optional(),
-	supportsReasoningEffort: z
+	requiredReasoningBudget: z.boolean().optional(), // 是否必须使用思考预算
+	supportsReasoningEffort: z // 支持的思考强度级别
 		.union([z.boolean(), z.array(z.enum(["disable", "none", "minimal", "low", "medium", "high", "xhigh"]))])
 		.optional(),
-	requiredReasoningEffort: z.boolean().optional(),
+	requiredReasoningEffort: z.boolean().optional(), // 是否必须使用思考强度
 	preserveReasoning: z.boolean().optional(),
 	supportedParameters: z.array(modelParametersSchema).optional(),
 	inputPrice: z.number().optional(),

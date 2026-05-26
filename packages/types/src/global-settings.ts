@@ -181,6 +181,8 @@ export const globalSettingsSchema = z.object({
 	diagnosticsEnabled: z.boolean().optional(),
 
 	rateLimitSeconds: z.number().optional(),
+	tpm: z.number().min(0).optional(),
+	qpm: z.number().min(0).optional(),
 	experiments: experimentsSchema.optional(),
 
 	codebaseIndexModels: codebaseIndexModelsSchema.optional(),
@@ -232,6 +234,12 @@ export const globalSettingsSchema = z.object({
 	 * Tools in this list will be excluded from prompt generation and rejected at execution time.
 	 */
 	disabledTools: z.array(toolNamesSchema).optional(),
+
+	// Provider failover settings (global, applies across all profiles).
+	enableFailover: z.boolean().optional(), // 启用提供商故障自动转移
+	failoverOnErrors: z.boolean().optional(), // 发生故障时，错误号
+	failoverErrorCodes: z.string().optional(), // 错误号列表，半角逗号分隔
+	failoverOnRateLimit: z.boolean().optional(), // 受到请求限制时
 })
 
 export type GlobalSettings = z.infer<typeof globalSettingsSchema>
@@ -252,34 +260,14 @@ export type RooCodeSettings = GlobalSettings & ProviderSettings
 export const SECRET_STATE_KEYS = [
 	"apiKey",
 	"openRouterApiKey",
-	"awsAccessKey",
-	"awsApiKey",
-	"awsSecretKey",
-	"awsSessionToken",
 	"openAiApiKey",
 	"ollamaApiKey",
-	"geminiApiKey",
 	"openAiNativeApiKey",
 	"deepSeekApiKey",
-	"moonshotApiKey",
-	"mistralApiKey",
-	"minimaxApiKey",
-	"requestyApiKey",
-	"unboundApiKey",
-	"xaiApiKey",
-	"litellmApiKey",
 	"codeIndexOpenAiKey",
 	"codeIndexQdrantApiKey",
 	"codebaseIndexOpenAiCompatibleApiKey",
-	"codebaseIndexGeminiApiKey",
-	"codebaseIndexMistralApiKey",
-	"codebaseIndexVercelAiGatewayApiKey",
 	"codebaseIndexOpenRouterApiKey",
-	"sambaNovaApiKey",
-	"zaiApiKey",
-	"fireworksApiKey",
-	"vercelAiGatewayApiKey",
-	"basetenApiKey",
 ] as const
 
 // Global secrets that are part of GlobalSettings (not ProviderSettings)
@@ -362,6 +350,8 @@ export const EVALS_SETTINGS: RooCodeSettings = {
 	enableCheckpoints: false,
 
 	rateLimitSeconds: 0,
+	tpm: 0,
+	qpm: 0,
 	maxOpenTabsContext: 20,
 	maxWorkspaceFiles: 200,
 	maxGitStatusFiles: 20,

@@ -20,21 +20,29 @@ export type DeepSeekAssistantMessage = AssistantMessage & {
 
 /**
  * Converts Anthropic messages to OpenAI format while merging consecutive messages with the same role.
+ * 将 Anthropic 消息转换为 OpenAI 格式，同时合并具有相同角色的连续消息。
  * This is required for DeepSeek Reasoner which does not support successive messages with the same role.
+ * 这对于 DeepSeek Reasoner 是必需的，因为它不支持连续出现相同角色的消息。
  *
  * For DeepSeek's interleaved thinking mode:
+ * 针对 DeepSeek 的交错推理（interleaved thinking）模式：
  * - Preserves reasoning_content on assistant messages for tool call continuations
+ * - 保留助手（assistant）消息中的 reasoning_content，用于工具调用的延续；
  * - Tool result messages are converted to OpenAI tool messages
+ * - 将工具结果（tool result）消息转换为 OpenAI 的工具（tool）消息；
  * - reasoning_content from previous assistant messages is preserved until a new user turn
+ * - 在遇到新的用户回合之前，保留先前助手消息中的 reasoning_content；
  * - Text content after tool_results (like environment_details) is merged into the last tool message
  *   to avoid creating user messages that would cause reasoning_content to be dropped
+ * - 工具结果（tool_results）之后的文本内容（例如 environment_details）会被合并到最后一个工具消息中，
+ *   以避免创建额外的用户消息，从而防止 reasoning_content 被丢弃。
  *
- * @param messages Array of Anthropic messages
- * @param options Optional configuration for message conversion
- * @param options.mergeToolResultText If true, merge text content after tool_results into the last
- *                                     tool message instead of creating a separate user message.
- *                                     This is critical for DeepSeek's interleaved thinking mode.
- * @returns Array of OpenAI messages where consecutive messages with the same role are combined
+ * @param messages Array of Anthropic messages （Anthropic 消息数组）
+ * @param options Optional configuration for message conversion （消息转换的可选配置项）
+ * @param options.mergeToolResultText If true, merge text content after tool_results into the last（若为 true，则将 tool_results 后的文本内容合并到最后一个工具消息中，）
+ *                                     tool message instead of creating a separate user message.（而不是创建单独的用户消息。）
+ *                                     This is critical for DeepSeek's interleaved thinking mode.（这对 DeepSeek 的交错推理模式至关重要。）
+ * @returns Array of OpenAI messages where consecutive messages with the same role are combined（转换后的 OpenAI 消息数组，其中相同角色的连续消息已被合并）
  */
 export function convertToR1Format(
 	messages: AnthropicMessage[],

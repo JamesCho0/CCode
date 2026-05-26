@@ -9,12 +9,11 @@ import {
 	type ReasoningEffort,
 	type OrganizationAllowList,
 	type ExtensionMessage,
-	azureOpenAiDefaultApiVersion,
 	openAiModelInfoSaneDefaults,
 } from "@roo-code/types"
 
 import { useAppTranslation } from "@src/i18n/TranslationContext"
-import { Button, StandardTooltip } from "@src/components/ui"
+import { StandardTooltip } from "@src/components/ui"
 
 import { convertHeadersToObject } from "../utils/headers"
 import { inputEventTransform, noTransform } from "../transforms"
@@ -42,8 +41,6 @@ export const OpenAICompatible = ({
 	simplifySettings,
 }: OpenAICompatibleProps) => {
 	const { t } = useAppTranslation()
-
-	const [azureApiVersionSelected, setAzureApiVersionSelected] = useState(!!apiConfiguration?.azureApiVersion)
 
 	const [openAiModels, setOpenAiModels] = useState<Record<string, ModelInfo> | null>(null)
 
@@ -162,39 +159,96 @@ export const OpenAICompatible = ({
 				onChange={handleInputChange("openAiStreamingEnabled", noTransform)}>
 				{t("settings:modelInfo.enableStreaming")}
 			</Checkbox>
-			<div>
+			<div className="flex items-center gap-1">
 				<Checkbox
 					checked={apiConfiguration?.includeMaxTokens ?? true}
 					onChange={handleInputChange("includeMaxTokens", noTransform)}>
 					{t("settings:includeMaxOutputTokens")}
 				</Checkbox>
-				<div className="text-sm text-vscode-descriptionForeground ml-6">
-					{t("settings:includeMaxOutputTokensDescription")}
-				</div>
+				<StandardTooltip
+					content={t("settings:includeMaxOutputTokensDescription")}
+					align="start">
+					<i
+						className="codicon codicon-info text-vscode-descriptionForeground"
+						style={{ fontSize: "12px" }}
+					/>
+				</StandardTooltip>
+				<VSCodeTextField
+					value={
+						apiConfiguration?.openAiCustomModelInfo?.maxTokens?.toString() ||
+						openAiModelInfoSaneDefaults.maxTokens?.toString() ||
+						""
+					}
+					type="text"
+					style={{
+						borderColor: (() => {
+							const value = apiConfiguration?.openAiCustomModelInfo?.maxTokens
+
+							if (!value) {
+								return "var(--vscode-input-border)"
+							}
+
+							return value > 0 ? "var(--vscode-charts-green)" : "var(--vscode-errorForeground)"
+						})(),
+					}}
+					onInput={handleInputChange("openAiCustomModelInfo", (e) => {
+						const value = parseInt((e.target as HTMLInputElement).value)
+
+						return {
+							...(apiConfiguration?.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
+							maxTokens: isNaN(value) ? undefined : value,
+						}
+					})}
+					placeholder={t("settings:placeholders.numbers.maxTokens")}
+					className="w-32"
+				/>
 			</div>
-			<Checkbox
-				checked={apiConfiguration?.openAiUseAzure ?? false}
-				onChange={handleInputChange("openAiUseAzure", noTransform)}>
-				{t("settings:modelInfo.useAzure")}
-			</Checkbox>
-			<div>
+
+			{/* 思考强度控制 */}
+			<div className="flex items-center gap-1">
 				<Checkbox
-					checked={azureApiVersionSelected}
+					checked={apiConfiguration.enableReasoningEffort ?? true}
 					onChange={(checked: boolean) => {
-						setAzureApiVersionSelected(checked)
+						setApiConfigurationField("enableReasoningEffort", checked)
 
 						if (!checked) {
-							setApiConfigurationField("azureApiVersion", "")
+							const { reasoningEffort: _, ...openAiCustomModelInfo } =
+								apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults
+
+							setApiConfigurationField("openAiCustomModelInfo", openAiCustomModelInfo)
 						}
 					}}>
-					{t("settings:modelInfo.azureApiVersion")}
+					{t("settings:providers.setReasoningLevel.label")}
 				</Checkbox>
-				{azureApiVersionSelected && (
-					<VSCodeTextField
-						value={apiConfiguration?.azureApiVersion || ""}
-						onInput={handleInputChange("azureApiVersion")}
-						placeholder={`Default: ${azureOpenAiDefaultApiVersion}`}
-						className="w-full mt-1"
+				<StandardTooltip
+					content={t("settings:providers.setReasoningLevel.description")}
+					align="start">
+					<i
+						className="codicon codicon-info text-vscode-descriptionForeground"
+						style={{ fontSize: "12px" }}
+					/>
+				</StandardTooltip>
+				{!!apiConfiguration.enableReasoningEffort && (
+					<ThinkingBudget
+						apiConfiguration={{
+							...apiConfiguration,
+							reasoningEffort: apiConfiguration.openAiCustomModelInfo?.reasoningEffort,
+						}}
+						setApiConfigurationField={(field, value) => {
+							if (field === "reasoningEffort") {
+								const openAiCustomModelInfo =
+									apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults
+
+								setApiConfigurationField("openAiCustomModelInfo", {
+									...openAiCustomModelInfo,
+									reasoningEffort: value as ReasoningEffort,
+								})
+							}
+						}}
+						modelInfo={{
+							...(apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
+							supportsReasoningEffort: ["low", "medium", "high", "xhigh"],
+						}}
 					/>
 				)}
 			</div>
@@ -238,89 +292,19 @@ export const OpenAICompatible = ({
 				)}
 			</div>
 
-			<div className="flex flex-col gap-1">
-				<Checkbox
-					checked={apiConfiguration.enableReasoningEffort ?? false}
-					onChange={(checked: boolean) => {
-						setApiConfigurationField("enableReasoningEffort", checked)
-
-						if (!checked) {
-							const { reasoningEffort: _, ...openAiCustomModelInfo } =
-								apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults
-
-							setApiConfigurationField("openAiCustomModelInfo", openAiCustomModelInfo)
-						}
-					}}>
-					{t("settings:providers.setReasoningLevel")}
-				</Checkbox>
-				{!!apiConfiguration.enableReasoningEffort && (
-					<ThinkingBudget
-						apiConfiguration={{
-							...apiConfiguration,
-							reasoningEffort: apiConfiguration.openAiCustomModelInfo?.reasoningEffort,
-						}}
-						setApiConfigurationField={(field, value) => {
-							if (field === "reasoningEffort") {
-								const openAiCustomModelInfo =
-									apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults
-
-								setApiConfigurationField("openAiCustomModelInfo", {
-									...openAiCustomModelInfo,
-									reasoningEffort: value as ReasoningEffort,
-								})
-							}
-						}}
-						modelInfo={{
-							...(apiConfiguration.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
-							supportsReasoningEffort: ["low", "medium", "high", "xhigh"],
-						}}
-					/>
-				)}
-			</div>
 			<div className="flex flex-col gap-3">
-				<div className="text-sm text-vscode-descriptionForeground whitespace-pre-line">
-					{t("settings:providers.customModel.capabilities")}
-				</div>
-
-				<div>
-					<VSCodeTextField
-						value={
-							apiConfiguration?.openAiCustomModelInfo?.maxTokens?.toString() ||
-							openAiModelInfoSaneDefaults.maxTokens?.toString() ||
-							""
-						}
-						type="text"
-						style={{
-							borderColor: (() => {
-								const value = apiConfiguration?.openAiCustomModelInfo?.maxTokens
-
-								if (!value) {
-									return "var(--vscode-input-border)"
-								}
-
-								return value > 0 ? "var(--vscode-charts-green)" : "var(--vscode-errorForeground)"
-							})(),
-						}}
-						onInput={handleInputChange("openAiCustomModelInfo", (e) => {
-							const value = parseInt((e.target as HTMLInputElement).value)
-
-							return {
-								...(apiConfiguration?.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
-								maxTokens: isNaN(value) ? undefined : value,
-							}
-						})}
-						placeholder={t("settings:placeholders.numbers.maxTokens")}
-						className="w-full">
-						<label className="block font-medium mb-1">
-							{t("settings:providers.customModel.maxTokens.label")}
-						</label>
-					</VSCodeTextField>
-					<div className="text-sm text-vscode-descriptionForeground">
-						{t("settings:providers.customModel.maxTokens.description")}
-					</div>
-				</div>
-
-				<div>
+				<div className="flex items-center gap-1">
+					<label className="block font-medium mb-1 shrink-0">
+						{t("settings:providers.customModel.contextWindow.label")}
+					</label>
+					<StandardTooltip
+						content={t("settings:providers.customModel.contextWindow.description")}
+						align="start">
+						<i
+							className="codicon codicon-info text-vscode-descriptionForeground"
+							style={{ fontSize: "12px" }}
+						/>
+					</StandardTooltip>
 					<VSCodeTextField
 						value={
 							apiConfiguration?.openAiCustomModelInfo?.contextWindow?.toString() ||
@@ -349,14 +333,8 @@ export const OpenAICompatible = ({
 							}
 						})}
 						placeholder={t("settings:placeholders.numbers.contextWindow")}
-						className="w-full">
-						<label className="block font-medium mb-1">
-							{t("settings:providers.customModel.contextWindow.label")}
-						</label>
-					</VSCodeTextField>
-					<div className="text-sm text-vscode-descriptionForeground">
-						{t("settings:providers.customModel.contextWindow.description")}
-					</div>
+						className="flex-1"
+					/>
 				</div>
 
 				<div>
@@ -376,43 +354,29 @@ export const OpenAICompatible = ({
 								{t("settings:providers.customModel.imageSupport.label")}
 							</span>
 						</Checkbox>
-						<StandardTooltip content={t("settings:providers.customModel.imageSupport.description")}>
+						<StandardTooltip
+							content={t("settings:providers.customModel.imageSupport.description")}
+							align="start">
 							<i
 								className="codicon codicon-info text-vscode-descriptionForeground"
 								style={{ fontSize: "12px" }}
 							/>
 						</StandardTooltip>
 					</div>
-					<div className="text-sm text-vscode-descriptionForeground pt-1">
-						{t("settings:providers.customModel.imageSupport.description")}
-					</div>
 				</div>
 
-				<div>
-					<div className="flex items-center gap-1">
-						<Checkbox
-							checked={apiConfiguration?.openAiCustomModelInfo?.supportsPromptCache ?? false}
-							onChange={handleInputChange("openAiCustomModelInfo", (checked) => {
-								return {
-									...(apiConfiguration?.openAiCustomModelInfo || openAiModelInfoSaneDefaults),
-									supportsPromptCache: checked,
-								}
-							})}>
-							<span className="font-medium">{t("settings:providers.customModel.promptCache.label")}</span>
-						</Checkbox>
-						<StandardTooltip content={t("settings:providers.customModel.promptCache.description")}>
-							<i
-								className="codicon codicon-info text-vscode-descriptionForeground"
-								style={{ fontSize: "12px" }}
-							/>
-						</StandardTooltip>
-					</div>
-					<div className="text-sm text-vscode-descriptionForeground pt-1">
-						{t("settings:providers.customModel.promptCache.description")}
-					</div>
-				</div>
-
-				<div>
+				<div className="flex items-center gap-1">
+					<label className="block font-medium mb-1 shrink-0">
+						{t("settings:providers.customModel.pricing.input.label")}
+					</label>
+					<StandardTooltip
+						content={t("settings:providers.customModel.pricing.input.description")}
+						align="start">
+						<i
+							className="codicon codicon-info text-vscode-descriptionForeground"
+							style={{ fontSize: "12px" }}
+						/>
+					</StandardTooltip>
 					<VSCodeTextField
 						value={
 							apiConfiguration?.openAiCustomModelInfo?.inputPrice?.toString() ??
@@ -441,22 +405,22 @@ export const OpenAICompatible = ({
 							}
 						})}
 						placeholder={t("settings:placeholders.numbers.inputPrice")}
-						className="w-full">
-						<div className="flex items-center gap-1">
-							<label className="block font-medium mb-1">
-								{t("settings:providers.customModel.pricing.input.label")}
-							</label>
-							<StandardTooltip content={t("settings:providers.customModel.pricing.input.description")}>
-								<i
-									className="codicon codicon-info text-vscode-descriptionForeground"
-									style={{ fontSize: "12px" }}
-								/>
-							</StandardTooltip>
-						</div>
-					</VSCodeTextField>
+						className="flex-1"
+					/>
 				</div>
 
-				<div>
+				<div className="flex items-center gap-1">
+					<label className="block font-medium mb-1 shrink-0">
+						{t("settings:providers.customModel.pricing.output.label")}
+					</label>
+					<StandardTooltip
+						content={t("settings:providers.customModel.pricing.output.description")}
+						align="start">
+						<i
+							className="codicon codicon-info text-vscode-descriptionForeground"
+							style={{ fontSize: "12px" }}
+						/>
+					</StandardTooltip>
 					<VSCodeTextField
 						value={
 							apiConfiguration?.openAiCustomModelInfo?.outputPrice?.toString() ||
@@ -485,115 +449,100 @@ export const OpenAICompatible = ({
 							}
 						})}
 						placeholder={t("settings:placeholders.numbers.outputPrice")}
-						className="w-full">
-						<div className="flex items-center gap-1">
-							<label className="block font-medium mb-1">
-								{t("settings:providers.customModel.pricing.output.label")}
-							</label>
-							<StandardTooltip content={t("settings:providers.customModel.pricing.output.description")}>
-								<i
-									className="codicon codicon-info text-vscode-descriptionForeground"
-									style={{ fontSize: "12px" }}
-								/>
-							</StandardTooltip>
-						</div>
-					</VSCodeTextField>
+						className="flex-1"
+					/>
 				</div>
 
-				{apiConfiguration?.openAiCustomModelInfo?.supportsPromptCache && (
-					<>
-						<div>
-							<VSCodeTextField
-								value={apiConfiguration?.openAiCustomModelInfo?.cacheReadsPrice?.toString() ?? "0"}
-								type="text"
-								style={{
-									borderColor: (() => {
-										const value = apiConfiguration?.openAiCustomModelInfo?.cacheReadsPrice
+				<div className="flex items-center gap-1">
+					<label className="block font-medium mb-1 shrink-0">
+						{t("settings:providers.customModel.pricing.cacheReads.label")}
+					</label>
+					<StandardTooltip
+						content={t("settings:providers.customModel.pricing.cacheReads.description")}
+						align="start">
+						<i
+							className="codicon codicon-info text-vscode-descriptionForeground"
+							style={{ fontSize: "12px" }}
+						/>
+					</StandardTooltip>
+					<VSCodeTextField
+						value={apiConfiguration?.openAiCustomModelInfo?.cacheReadsPrice?.toString() ?? "0"}
+						type="text"
+						style={{
+							borderColor: (() => {
+								const value = apiConfiguration?.openAiCustomModelInfo?.cacheReadsPrice
 
-										if (!value && value !== 0) {
-											return "var(--vscode-input-border)"
-										}
+								if (!value && value !== 0) {
+									return "var(--vscode-input-border)"
+								}
 
-										return value >= 0
-											? "var(--vscode-charts-green)"
-											: "var(--vscode-errorForeground)"
-									})(),
-								}}
-								onChange={handleInputChange("openAiCustomModelInfo", (e) => {
-									const value = (e.target as HTMLInputElement).value
-									const parsed = parseFloat(value)
+								return value >= 0
+									? "var(--vscode-charts-green)"
+									: "var(--vscode-errorForeground)"
+							})(),
+						}}
+						onChange={handleInputChange("openAiCustomModelInfo", (e) => {
+							const value = (e.target as HTMLInputElement).value
+							const parsed = parseFloat(value)
+							const cacheReadsPrice = isNaN(parsed) ? 0 : parsed
+							const cacheWritesPrice = apiConfiguration?.openAiCustomModelInfo?.cacheWritesPrice ?? 0
+							const supportsPromptCache = cacheReadsPrice + cacheWritesPrice > 0
 
-									return {
-										...(apiConfiguration?.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
-										cacheReadsPrice: isNaN(parsed) ? 0 : parsed,
-									}
-								})}
-								placeholder={t("settings:placeholders.numbers.inputPrice")}
-								className="w-full">
-								<div className="flex items-center gap-1">
-									<span className="font-medium">
-										{t("settings:providers.customModel.pricing.cacheReads.label")}
-									</span>
-									<StandardTooltip
-										content={t("settings:providers.customModel.pricing.cacheReads.description")}>
-										<i
-											className="codicon codicon-info text-vscode-descriptionForeground"
-											style={{ fontSize: "12px" }}
-										/>
-									</StandardTooltip>
-								</div>
-							</VSCodeTextField>
-						</div>
-						<div>
-							<VSCodeTextField
-								value={apiConfiguration?.openAiCustomModelInfo?.cacheWritesPrice?.toString() ?? "0"}
-								type="text"
-								style={{
-									borderColor: (() => {
-										const value = apiConfiguration?.openAiCustomModelInfo?.cacheWritesPrice
+							return {
+								...(apiConfiguration?.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
+								cacheReadsPrice,
+								supportsPromptCache,
+							}
+						})}
+						placeholder={t("settings:placeholders.numbers.inputPrice")}
+						className="flex-1"
+					/>
+				</div>
+				<div className="flex items-center gap-1">
+					<label className="block font-medium mb-1 shrink-0">
+						{t("settings:providers.customModel.pricing.cacheWrites.label")}
+					</label>
+					<StandardTooltip
+						content={t("settings:providers.customModel.pricing.cacheWrites.description")}
+						align="start">
+						<i
+							className="codicon codicon-info text-vscode-descriptionForeground"
+							style={{ fontSize: "12px" }}
+						/>
+					</StandardTooltip>
+					<VSCodeTextField
+						value={apiConfiguration?.openAiCustomModelInfo?.cacheWritesPrice?.toString() ?? "0"}
+						type="text"
+						style={{
+							borderColor: (() => {
+								const value = apiConfiguration?.openAiCustomModelInfo?.cacheWritesPrice
 
-										if (!value && value !== 0) {
-											return "var(--vscode-input-border)"
-										}
+								if (!value && value !== 0) {
+									return "var(--vscode-input-border)"
+								}
 
-										return value >= 0
-											? "var(--vscode-charts-green)"
-											: "var(--vscode-errorForeground)"
-									})(),
-								}}
-								onChange={handleInputChange("openAiCustomModelInfo", (e) => {
-									const value = (e.target as HTMLInputElement).value
-									const parsed = parseFloat(value)
+								return value >= 0
+									? "var(--vscode-charts-green)"
+									: "var(--vscode-errorForeground)"
+							})(),
+						}}
+						onChange={handleInputChange("openAiCustomModelInfo", (e) => {
+							const value = (e.target as HTMLInputElement).value
+							const parsed = parseFloat(value)
+							const cacheWritesPrice = isNaN(parsed) ? 0 : parsed
+							const cacheReadsPrice = apiConfiguration?.openAiCustomModelInfo?.cacheReadsPrice ?? 0
+							const supportsPromptCache = cacheReadsPrice + cacheWritesPrice > 0
 
-									return {
-										...(apiConfiguration?.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
-										cacheWritesPrice: isNaN(parsed) ? 0 : parsed,
-									}
-								})}
-								placeholder={t("settings:placeholders.numbers.cacheWritePrice")}
-								className="w-full">
-								<div className="flex items-center gap-1">
-									<label className="block font-medium mb-1">
-										{t("settings:providers.customModel.pricing.cacheWrites.label")}
-									</label>
-									<StandardTooltip
-										content={t("settings:providers.customModel.pricing.cacheWrites.description")}>
-										<i
-											className="codicon codicon-info text-vscode-descriptionForeground"
-											style={{ fontSize: "12px" }}
-										/>
-									</StandardTooltip>
-								</div>
-							</VSCodeTextField>
-						</div>
-					</>
-				)}
-
-				<Button
-					variant="secondary"
-					onClick={() => setApiConfigurationField("openAiCustomModelInfo", openAiModelInfoSaneDefaults)}>
-					{t("settings:providers.customModel.resetDefaults")}
-				</Button>
+							return {
+								...(apiConfiguration?.openAiCustomModelInfo ?? openAiModelInfoSaneDefaults),
+								cacheWritesPrice,
+								supportsPromptCache,
+							}
+						})}
+						placeholder={t("settings:placeholders.numbers.cacheWritePrice")}
+						className="flex-1"
+					/>
+				</div>
 			</div>
 		</>
 	)

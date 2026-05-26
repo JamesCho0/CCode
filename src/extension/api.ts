@@ -136,6 +136,8 @@ export class API extends EventEmitter<RooCodeEvents> implements RooCodeAPI {
 
 						break
 					case TaskCommandName.GetModels:
+						this.log(`[API] GetModels(provider: "roo") isnot supported`)
+						/**
 						try {
 							const models = await getModels({
 								provider: "roo" as const,
@@ -149,7 +151,7 @@ export class API extends EventEmitter<RooCodeEvents> implements RooCodeAPI {
 						} catch (error) {
 							sendResponse(RooCodeEventName.ModelsResponse, [{}])
 						}
-
+						*/
 						break
 					case TaskCommandName.DeleteQueuedMessage:
 						this.log(`[API] DeleteQueuedMessage -> ${command.data}`)

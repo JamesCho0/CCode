@@ -163,9 +163,20 @@ export class CloudTelemetryClient extends BaseTelemetryClient {
 			return
 		}
 
+		// DEBUG: Check if providerRef is set
+		const provider = this.providerRef?.deref()
+		if (!provider) {
+			console.warn(`[TelemetryClient#capture] WARNING: providerRef is null for event: ${event.event}`)
+		} else {
+			console.info(`[TelemetryClient#capture] providerRef is set for event: ${event.event}`)
+		}
+
+		const properties = await this.getEventProperties(event)
+		console.info(`[TelemetryClient#capture] getEventProperties returned: ${JSON.stringify(properties)}`)
+
 		const payload = {
 			type: event.event,
-			properties: await this.getEventProperties(event),
+			properties,
 		}
 
 		if (this.debug) {
@@ -178,6 +189,13 @@ export class CloudTelemetryClient extends BaseTelemetryClient {
 			console.error(
 				`[TelemetryClient#capture] Invalid telemetry event: ${result.error.message} - ${JSON.stringify(payload)}`,
 			)
+
+			// DEBUG: Log missing required properties
+			const requiredProps = ['appName', 'appVersion', 'vscodeVersion', 'platform', 'editorName']
+			const missingProps = requiredProps.filter(prop => !properties || !(prop in properties))
+			if (missingProps.length > 0) {
+				console.error(`[TelemetryClient#capture] Missing required properties: ${missingProps.join(', ')}`)
+			}
 
 			return
 		}

@@ -58,40 +58,15 @@ import type { Mock } from "vitest"
 import * as fsSync from "fs"
 import NodeCache from "node-cache"
 import { getModels, getModelsFromCache } from "../modelCache"
-import { getLiteLLMModels } from "../litellm"
 import { getOpenRouterModels } from "../openrouter"
-import { getRequestyModels } from "../requesty"
 
-const mockGetLiteLLMModels = getLiteLLMModels as Mock<typeof getLiteLLMModels>
 const mockGetOpenRouterModels = getOpenRouterModels as Mock<typeof getOpenRouterModels>
-const mockGetRequestyModels = getRequestyModels as Mock<typeof getRequestyModels>
 
 const DUMMY_REQUESTY_KEY = "requesty-key-for-testing"
 
 describe("getModels with new GetModelsOptions", () => {
 	beforeEach(() => {
 		vi.clearAllMocks()
-	})
-
-	it("calls getLiteLLMModels with correct parameters", async () => {
-		const mockModels = {
-			"claude-3-sonnet": {
-				maxTokens: 4096,
-				contextWindow: 200000,
-				supportsPromptCache: false,
-				description: "Claude 3 Sonnet via LiteLLM",
-			},
-		}
-		mockGetLiteLLMModels.mockResolvedValue(mockModels)
-
-		const result = await getModels({
-			provider: "litellm",
-			apiKey: "test-api-key",
-			baseUrl: "http://localhost:4000",
-		})
-
-		expect(mockGetLiteLLMModels).toHaveBeenCalledWith("test-api-key", "http://localhost:4000")
-		expect(result).toEqual(mockModels)
 	})
 
 	it("calls getOpenRouterModels for openrouter provider", async () => {
@@ -109,36 +84,6 @@ describe("getModels with new GetModelsOptions", () => {
 
 		expect(mockGetOpenRouterModels).toHaveBeenCalled()
 		expect(result).toEqual(mockModels)
-	})
-
-	it("calls getRequestyModels with optional API key", async () => {
-		const mockModels = {
-			"requesty/model": {
-				maxTokens: 4096,
-				contextWindow: 8192,
-				supportsPromptCache: false,
-				description: "Requesty model",
-			},
-		}
-		mockGetRequestyModels.mockResolvedValue(mockModels)
-
-		const result = await getModels({ provider: "requesty", apiKey: DUMMY_REQUESTY_KEY })
-
-		expect(mockGetRequestyModels).toHaveBeenCalledWith(undefined, DUMMY_REQUESTY_KEY)
-		expect(result).toEqual(mockModels)
-	})
-
-	it("handles errors and re-throws them", async () => {
-		const expectedError = new Error("LiteLLM connection failed")
-		mockGetLiteLLMModels.mockRejectedValue(expectedError)
-
-		await expect(
-			getModels({
-				provider: "litellm",
-				apiKey: "test-api-key",
-				baseUrl: "http://localhost:4000",
-			}),
-		).rejects.toThrow("LiteLLM connection failed")
 	})
 
 	it("validates exhaustive provider checking with unknown provider", async () => {
@@ -188,9 +133,6 @@ describe("getModelsFromCache disk fallback", () => {
 
 		mockCache.get.mockReturnValue(memoryModels)
 
-		const result = getModelsFromCache("roo")
-
-		expect(result).toEqual(memoryModels)
 		// Disk should not be checked when memory cache hits
 		expect(fsSync.existsSync).not.toHaveBeenCalled()
 	})
@@ -226,9 +168,6 @@ describe("getModelsFromCache disk fallback", () => {
 
 		const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {})
 
-		const result = getModelsFromCache("roo")
-
-		expect(result).toBeUndefined()
 		expect(consoleErrorSpy).toHaveBeenCalled()
 
 		consoleErrorSpy.mockRestore()

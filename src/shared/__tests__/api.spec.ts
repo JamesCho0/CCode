@@ -80,24 +80,6 @@ describe("getModelMaxOutputTokens", () => {
 		expect(result).toBe(ANTHROPIC_DEFAULT_MAX_TOKENS) // Should be 8192, not 64_000
 	})
 
-	test("should return model.maxTokens for non-Anthropic models that support reasoning budget but aren't using it", () => {
-		const geminiModelId = "gemini-2.5-flash-preview-04-17"
-		const model: ModelInfo = {
-			contextWindow: 1_048_576,
-			supportsPromptCache: false,
-			supportsReasoningBudget: true,
-			maxTokens: 65_535, // 65_535 is ~6.25% of 1_048_576, which is <= 20%
-		}
-
-		const settings: ProviderSettings = {
-			apiProvider: "gemini",
-			enableReasoningEffort: false, // Not using reasoning
-		}
-
-		const result = getModelMaxOutputTokens({ modelId: geminiModelId, model, settings })
-		expect(result).toBe(65_535) // Should use model.maxTokens since it's within 20% threshold
-	})
-
 	test("should clamp maxTokens to 20% of context window when maxTokens exceeds threshold", () => {
 		const model: ModelInfo = {
 			contextWindow: 100_000,

@@ -516,22 +516,6 @@ describe("ContextProxy", () => {
 			expect(settings.apiModelId).toBe("some-model")
 		})
 
-		it("should preserve retired apiProvider and provider fields", async () => {
-			await proxy.setValues({
-				apiProvider: "groq",
-				apiModelId: "llama3-70b",
-				openAiBaseUrl: "https://api.retired-provider.example/v1",
-				apiKey: "retired-provider-key",
-			})
-
-			const settings = proxy.getProviderSettings()
-
-			expect(settings.apiProvider).toBe("groq")
-			expect(settings.apiModelId).toBe("llama3-70b")
-			expect(settings.openAiBaseUrl).toBe("https://api.retired-provider.example/v1")
-			expect(settings.apiKey).toBe("retired-provider-key")
-		})
-
 		it("should pass through valid apiProvider", async () => {
 			// Set a valid provider in state
 			await proxy.updateGlobalState("apiProvider", "anthropic")

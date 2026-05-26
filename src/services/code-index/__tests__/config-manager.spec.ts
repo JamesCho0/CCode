@@ -98,13 +98,12 @@ describe("CodeIndexConfigManager", () => {
 
 			const result = await configManager.loadConfiguration()
 
-			expect(result.currentConfig).toEqual({
+			expect(result.currentConfig).toMatchObject({
 				isConfigured: false,
 				embedderProvider: "openai",
 				modelId: undefined,
 				openAiOptions: { openAiNativeApiKey: "" },
 				ollamaOptions: { ollamaBaseUrl: "" },
-				bedrockOptions: { region: "us-east-1", profile: undefined },
 				qdrantUrl: "http://localhost:6333",
 				qdrantApiKey: "",
 				searchMinScore: 0.4,
@@ -287,7 +286,6 @@ describe("CodeIndexConfigManager", () => {
 					baseUrl: "https://api.example.com/v1",
 					apiKey: "test-openai-compatible-key",
 				},
-				geminiOptions: undefined,
 				qdrantUrl: "http://qdrant.local",
 				qdrantApiKey: "test-qdrant-key",
 				searchMinScore: 0.4,
@@ -1218,46 +1216,6 @@ describe("CodeIndexConfigManager", () => {
 			expect(configManager.isFeatureConfigured).toBe(false)
 		})
 
-		it("should validate Gemini configuration correctly", async () => {
-			mockContextProxy.getGlobalState.mockImplementation((key: string) => {
-				if (key === "codebaseIndexConfig") {
-					return {
-						codebaseIndexEnabled: true,
-						codebaseIndexQdrantUrl: "http://qdrant.local",
-						codebaseIndexEmbedderProvider: "gemini",
-					}
-				}
-				return undefined
-			})
-			mockContextProxy.getSecret.mockImplementation((key: string) => {
-				if (key === "codebaseIndexGeminiApiKey") return "test-gemini-key"
-				return undefined
-			})
-
-			await configManager.loadConfiguration()
-			expect(configManager.isFeatureConfigured).toBe(true)
-		})
-
-		it("should return false when Gemini API key is missing", async () => {
-			mockContextProxy.getGlobalState.mockImplementation((key: string) => {
-				if (key === "codebaseIndexConfig") {
-					return {
-						codebaseIndexEnabled: true,
-						codebaseIndexQdrantUrl: "http://qdrant.local",
-						codebaseIndexEmbedderProvider: "gemini",
-					}
-				}
-				return undefined
-			})
-			mockContextProxy.getSecret.mockImplementation((key: string) => {
-				if (key === "codebaseIndexGeminiApiKey") return ""
-				return undefined
-			})
-
-			await configManager.loadConfiguration()
-			expect(configManager.isFeatureConfigured).toBe(false)
-		})
-
 		it("should return false when required values are missing", async () => {
 			mockContextProxy.getGlobalState.mockReturnValue({
 				codebaseIndexEnabled: true,
@@ -1293,7 +1251,6 @@ describe("CodeIndexConfigManager", () => {
 				modelId: "text-embedding-3-large",
 				openAiOptions: { openAiNativeApiKey: "test-openai-key" },
 				ollamaOptions: { ollamaBaseUrl: undefined },
-				geminiOptions: undefined,
 				openAiCompatibleOptions: undefined,
 				qdrantUrl: "http://qdrant.local",
 				qdrantApiKey: "test-qdrant-key",

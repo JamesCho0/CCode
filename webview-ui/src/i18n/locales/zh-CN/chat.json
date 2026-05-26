@@ -144,14 +144,20 @@
 	"diffError": {
 		"title": "编辑失败"
 	},
-	"troubleMessage": "Roo遇到问题...",
+	"troubleMessage": "{{configProfile}} / {{model}} 遇到问题...",
 	"apiRequest": {
-		"title": "API请求",
-		"failed": "API请求失败",
-		"streaming": "API请求...",
-		"cancelled": "API请求已取消",
-		"streamingFailed": "API流式传输失败",
-		"rateLimitWait": "请求频率限制",
+		"title": "API 请求",
+		"failed": "API 请求失败",
+		"streaming": "API 请求...",
+		"cancelled": "API 请求已取消",
+		"streamingFailed": "API 流式传输失败",
+		"rateLimitWait": "等待请求频率限制",
+		"tpmWait": "等待 TPM 限制",
+		"qpmWait": "等待 QPM 限制",
+		"failover": "故障转移",
+		"tpmFailover": "触发TPM限制",
+		"qpmFailover": "触发QPM限制",
+		"rateLimitFailover": "触发请求频率限制",
 		"errorTitle": "提供商错误 {{code}}",
 		"errorMessage": {
 			"400": "提供商无法按此方式处理请求。请停止任务并尝试不同方法。",
@@ -162,7 +168,7 @@
 			"500": "提供商服务器错误。提供商端出现问题，您的请求无问题。",
 			"docs": "文档",
 			"goToSettings": "设置",
-			"unknown": "未知 API 错误。请联系 Roo Code 支持。",
+			"unknown": "未知 API 错误。",
 			"connection": "连接错误。确保您有可用的互联网连接。",
 			"claudeCodeNotAuthenticated": "你需要登录才能使用 Claude Code。前往设置并点击「登录到 Claude Code」进行身份验证。"
 		}
@@ -187,7 +193,7 @@
 		"current": "当前"
 	},
 	"instructions": {
-		"wantsToFetch": "Roo 想要获取详细指示以协助当前任务"
+		"wantsToFetch": "{{configProfile}} / {{model}} 想要获取详细指示以协助当前任务"
 	},
 	"fileOperations": {
 		"wantsToRead": "需要读取文件",
@@ -202,9 +208,9 @@
 		"wantsToInsert": "需要在此文件中插入内容",
 		"wantsToInsertWithLineNumber": "需要在第 {{lineNumber}} 行插入内容",
 		"wantsToInsertAtEnd": "需要在文件末尾添加内容",
-		"wantsToReadAndXMore": "Roo 想读取此文件以及另外 {{count}} 个文件",
-		"wantsToReadMultiple": "Roo 想要读取多个文件",
-		"wantsToApplyBatchChanges": "Roo 想要对多个文件应用更改",
+		"wantsToReadAndXMore": "{{configProfile}} / {{model}} 想读取此文件以及另外 {{count}} 个文件",
+		"wantsToReadMultiple": "{{configProfile}} / {{model}} 想要读取多个文件",
+		"wantsToApplyBatchChanges": "{{configProfile}} / {{model}} 想要对多个文件应用更改",
 		"wantsToGenerateImage": "需要生成图片",
 		"wantsToGenerateImageOutsideWorkspace": "需要在工作区外生成图片",
 		"wantsToGenerateImageProtected": "需要在受保护位置生成图片",
@@ -223,7 +229,7 @@
 		"didViewTopLevelOutsideWorkspace": "已查看目录文件列表（工作区外）",
 		"wantsToViewRecursiveOutsideWorkspace": "需要查看目录所有文件（工作区外）",
 		"didViewRecursiveOutsideWorkspace": "已查看目录所有文件（工作区外）",
-		"wantsToViewMultipleDirectories": "Roo 想要查看多个目录"
+		"wantsToViewMultipleDirectories": "{{configProfile}} / {{model}} 想要查看多个目录"
 	},
 	"commandOutput": "命令输出",
 	"commandExecution": {
@@ -246,14 +252,14 @@
 	"response": "响应",
 	"arguments": "参数",
 	"text": {
-		"rooSaid": "Roo 说"
+		"rooSaid": "{{configProfile}} / {{model}} 说"
 	},
 	"feedback": {
 		"youSaid": "你说"
 	},
 	"mcp": {
-		"wantsToUseTool": "Roo想在{{serverName}} MCP上使用工具",
-		"wantsToAccessResource": "Roo想访问{{serverName}} MCP服务上的资源"
+		"wantsToUseTool": "{{configProfile}} / {{model}} 想在{{serverName}} MCP上使用工具",
+		"wantsToAccessResource": "{{configProfile}} / {{model}} 想访问{{serverName}} MCP服务上的资源"
 	},
 	"modes": {
 		"wantsToSwitch": "即将切换至{{mode}}模式",
@@ -262,8 +268,8 @@
 		"didSwitchWithReason": "已切换至{{mode}}模式（原因：{{reason}}）"
 	},
 	"subtasks": {
-		"wantsToCreate": "Roo想在<code>{{mode}}</code>模式下创建新子任务",
-		"wantsToFinish": "Roo想完成此子任务",
+		"wantsToCreate": "{{configProfile}} / {{model}} 想在<code>{{mode}}</code>模式下创建新子任务",
+		"wantsToFinish": "{{configProfile}} / {{model}} 想完成此子任务",
 		"newTaskContent": "子任务说明",
 		"completionContent": "子任务已完成",
 		"resultContent": "子任务结果",
@@ -272,7 +278,7 @@
 		"goToSubtask": "查看任务"
 	},
 	"questions": {
-		"hasQuestion": "Roo有一个问题"
+		"hasQuestion": "{{configProfile}} / {{model}} 有一个问题"
 	},
 	"taskCompleted": "任务完成",
 	"modelResponseIncomplete": "模型响应不完整",
@@ -287,8 +293,7 @@
 		"title": "错误详情",
 		"copyToClipboard": "复制到剪贴板",
 		"copied": "已复制!",
-		"diagnostics": "获取详细错误信息",
-		"proxyProvider": "看起来你在使用基于代理的提供商。请检查日志并确保它不会重写 Roo 的请求。"
+		"diagnostics": "获取详细错误信息"
 	},
 	"powershell": {
 		"issues": "看起来您遇到了Windows PowerShell问题，请参阅此"
@@ -331,8 +336,8 @@
 		}
 	},
 	"skill": {
-		"wantsToLoad": "Roo 想要加载技能",
-		"didLoad": "Roo 加载了技能"
+		"wantsToLoad": "{{configProfile}} / {{model}} 想要加载技能",
+		"didLoad": "{{configProfile}} / {{model}} 加载了技能"
 	},
 	"followUpSuggest": {
 		"copyToInput": "复制到输入框（或按住Shift点击）",
@@ -367,8 +372,8 @@
 		}
 	},
 	"costs": {
-		"totalWithSubtasks": "总成本（包括子任务）: ${{cost}}",
-		"total": "总成本: ${{cost}}",
+		"totalWithSubtasks": "总成本（包括子任务）: ¥{{cost}}",
+		"total": "总成本: ¥{{cost}}",
 		"includesSubtasks": "包括子任务成本"
 	},
 	"codeblock": {
@@ -387,18 +392,18 @@
 	"ask": {
 		"autoApprovedRequestLimitReached": {
 			"title": "已达自动批准请求限制",
-			"description": "Roo 已达到 {{count}} 次 API 请求的自动批准限制。您想重置计数并继续任务吗？",
+			"description": "已达到 {{count}} 次 API 请求的自动批准限制。您想重置计数并继续任务吗？",
 			"button": "重置并继续"
 		},
 		"autoApprovedCostLimitReached": {
 			"title": "已达到自动批准的费用限额",
-			"description": "Roo已经达到了${{count}}的自动批准成本限制。您想重置成本并继续任务吗？",
+			"description": "已经达到了¥{{count}}的自动批准成本限制。您想重置成本并继续任务吗？",
 			"button": "重置并继续"
 		}
 	},
 	"codebaseSearch": {
-		"wantsToSearch": "Roo 需要搜索代码库: <code>{{query}}</code>",
-		"wantsToSearchWithPath": "Roo 需要在 <code>{{path}}</code> 中搜索: <code>{{query}}</code>",
+		"wantsToSearch": "{{configProfile}} / {{model}} 需要搜索代码库: <code>{{query}}</code>",
+		"wantsToSearchWithPath": "{{configProfile}} / {{model}} 需要在 <code>{{path}}</code> 中搜索: <code>{{query}}</code>",
 		"didSearch_one": "找到 1 个结果",
 		"didSearch_other": "找到 {{count}} 个结果",
 		"resultTooltip": "相似度评分: {{score}} (点击打开文件)"
@@ -480,8 +485,8 @@
 		"clickToEdit": "点击编辑消息"
 	},
 	"slashCommand": {
-		"wantsToRun": "Roo 想要运行斜杠命令",
-		"didRun": "Roo 运行了斜杠命令"
+		"wantsToRun": "{{configProfile}} / {{model}} 想要运行斜杠命令",
+		"didRun": "{{configProfile}} / {{model}} 运行了斜杠命令"
 	},
 	"todo": {
 		"partial": "已完成 {{completed}} / {{total}} 个待办事项",
@@ -500,11 +505,11 @@
 		"openMcpSettings": "打开 MCP 设置"
 	},
 	"readCommandOutput": {
-		"title": "Roo read command output"
+		"title": "{{configProfile}} / {{model}} read command output"
 	},
 	"retiredProvider": {
 		"title": "供应商不再受支持",
-		"message": "抱歉，此供应商已不再受支持。我们发现实际使用它的 Roo 用户非常少，我们需要缩减代码库的范围，以便继续快速交付并更好地服务社区。这是一个非常艰难的决定，但它能让我们专注于对你最重要的事情。我们知道这很遗憾。",
+		"message": "抱歉，此供应商已不再受支持。",
 		"openSettings": "打开设置"
 	}
 }

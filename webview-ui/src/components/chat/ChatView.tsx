@@ -13,7 +13,6 @@ import { getCostBreakdownIfNeeded } from "@src/utils/costFormatting"
 import { batchConsecutive } from "@src/utils/batchConsecutive"
 
 import type { ClineAsk, ClineSayTool, ClineMessage, ExtensionMessage, AudioType } from "@roo-code/types"
-import { isRetiredProvider } from "@roo-code/types"
 
 import { findLast } from "@roo/array"
 import { SuggestionItem } from "@roo-code/types"
@@ -601,13 +600,6 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 			text = text.trim()
 
 			if (text || images.length > 0) {
-				// Intercept when the active provider is retired — show a
-				// WarningRow instead of sending anything to the backend.
-				if (apiConfiguration?.apiProvider && isRetiredProvider(apiConfiguration.apiProvider)) {
-					setShowRetiredProviderWarning(true)
-					return
-				}
-
 				// Queue message if:
 				// - Task is busy (sendingDisabled)
 				// - API request in progress (isStreaming)
@@ -678,7 +670,6 @@ const ChatViewComponent: React.ForwardRefRenderFunction<ChatViewRef, ChatViewPro
 			sendingDisabled,
 			isStreaming,
 			messageQueue.length,
-			apiConfiguration?.apiProvider,
 		], // messagesRef and clineAskRef are stable
 	)
 

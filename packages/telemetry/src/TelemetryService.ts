@@ -26,7 +26,13 @@ export class TelemetryService {
 	public setProvider(provider: TelemetryPropertiesProvider): void {
 		// If client is initialized, pass the provider reference.
 		if (this.isReady) {
-			this.clients.forEach((client) => client.setProvider(provider))
+			console.info(`[TelemetryService#setProvider] Setting provider for ${this.clients.length} client(s)`)
+			this.clients.forEach((client, index) => {
+				console.info(`[TelemetryService#setProvider] Client ${index}: ${client.constructor.name}`)
+				client.setProvider(provider)
+			})
+		} else {
+			console.warn(`[TelemetryService#setProvider] Not ready, skipping provider setup`)
 		}
 	}
 

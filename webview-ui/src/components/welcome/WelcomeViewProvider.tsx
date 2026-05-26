@@ -59,13 +59,9 @@ const WelcomeViewProvider = () => {
 				vscode.postMessage({ type: "clearCloudAuthSkipModel" })
 			} else {
 				// Auth completed from provider signup flow - save the config now
-				const rooConfig: ProviderSettings = {
-					apiProvider: "roo",
-				}
 				vscode.postMessage({
 					type: "upsertApiConfiguration",
 					text: currentApiConfigName,
-					apiConfiguration: rooConfig,
 				})
 				setAuthInProgress(false)
 				setShowManualEntry(false)
@@ -96,25 +92,6 @@ const WelcomeViewProvider = () => {
 			setAuthOrigin("landing")
 			vscode.postMessage({ type: "rooCloudSignIn", useProviderSignup: true })
 			setAuthInProgress(true)
-		}
-		// Provider Selection screen
-		else if (selectedProvider === "roo") {
-			if (cloudIsAuthenticated) {
-				// Already authenticated - save config and finish
-				const rooConfig: ProviderSettings = {
-					apiProvider: "roo",
-				}
-				vscode.postMessage({
-					type: "upsertApiConfiguration",
-					text: currentApiConfigName,
-					apiConfiguration: rooConfig,
-				})
-			} else {
-				// Need to authenticate
-				setAuthOrigin("providerSelection")
-				vscode.postMessage({ type: "rooCloudSignIn", useProviderSignup: true })
-				setAuthInProgress(true)
-			}
 		} else {
 			// Custom provider - validate first
 			const error = apiConfiguration ? validateApiConfiguration(apiConfiguration) : undefined
@@ -127,7 +104,7 @@ const WelcomeViewProvider = () => {
 			setErrorMessage(undefined)
 			vscode.postMessage({ type: "upsertApiConfiguration", text: currentApiConfigName, apiConfiguration })
 		}
-	}, [selectedProvider, cloudIsAuthenticated, apiConfiguration, currentApiConfigName])
+	}, [selectedProvider, apiConfiguration, currentApiConfigName])
 
 	const handleNoAccount = useCallback(() => {
 		// Navigate to Provider Selection, defaulting to Roo option

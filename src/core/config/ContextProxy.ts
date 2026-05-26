@@ -16,7 +16,6 @@ import {
 	globalSettingsSchema,
 	isSecretStateKey,
 	isProviderName,
-	isRetiredProvider,
 } from "@roo-code/types"
 import { TelemetryService } from "@roo-code/telemetry"
 
@@ -231,7 +230,7 @@ export class ContextProxy {
 		try {
 			const apiProvider = this.stateCache.apiProvider
 			const isKnownProvider =
-				typeof apiProvider === "string" && (isProviderName(apiProvider) || isRetiredProvider(apiProvider))
+				typeof apiProvider === "string" && (isProviderName(apiProvider))
 
 			if (apiProvider !== undefined && !isKnownProvider) {
 				logger.info(`[ContextProxy] Found invalid provider "${apiProvider}" in storage - clearing it`)
@@ -460,8 +459,7 @@ export class ContextProxy {
 		}
 
 		const isKnownProvider =
-			typeof values.apiProvider === "string" &&
-			(isProviderName(values.apiProvider) || isRetiredProvider(values.apiProvider))
+			typeof values.apiProvider === "string" && isProviderName(values.apiProvider)
 
 		if (values.apiProvider !== undefined && !isKnownProvider) {
 			logger.info(`[ContextProxy] Sanitizing invalid provider "${values.apiProvider}" - resetting to undefined`)
@@ -521,7 +519,7 @@ export class ContextProxy {
 	}
 
 	public async setValues(values: RooCodeSettings) {
-		const entries = Object.entries(values) as [RooCodeSettingsKey, unknown][]
+		const entries = Object.entries(values) as [RooCodeSettingsKey, RooCodeSettings[RooCodeSettingsKey]][]
 		await Promise.all(entries.map(([key, value]) => this.setValue(key, value)))
 	}
 

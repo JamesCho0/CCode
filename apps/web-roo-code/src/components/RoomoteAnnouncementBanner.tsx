@@ -1,12 +1,12 @@
 "use client"
 
 import Image from "next/image"
-import { DM_Sans } from "next/font/google"
+import localFont from "next/font/local"
 import { ArrowRight } from "lucide-react"
 
-const dmSans = DM_Sans({
-	subsets: ["latin"],
-	weight: ["500", "700", "800"],
+const dmSans = localFont({
+	src: "../../public/fonts/DMSans-Variable.woff2",
+	display: "swap",
 })
 
 export function RoomoteAnnouncementBanner() {

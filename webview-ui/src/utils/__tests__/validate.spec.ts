@@ -38,14 +38,7 @@ describe("Model Validation Functions", () => {
 				outputPrice: 5.0,
 			},
 		},
-		requesty: {},
-		unbound: {},
-		litellm: {},
 		ollama: {},
-		lmstudio: {},
-		"vercel-ai-gateway": {},
-		roo: {},
-		poe: {},
 	}
 
 	const allowAllOrganization: OrganizationAllowList = {

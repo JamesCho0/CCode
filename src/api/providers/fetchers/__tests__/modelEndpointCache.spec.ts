@@ -132,16 +132,6 @@ describe("modelEndpointCache", () => {
 			expect(result.anthropic.supportedParameters).toBeUndefined()
 		})
 
-		it("should return empty object for non-openrouter providers", async () => {
-			const result = await getModelEndpoints({
-				router: "vercel-ai-gateway",
-				modelId: "claude-sonnet-4",
-				endpoint: "default",
-			})
-
-			expect(result).toEqual({})
-		})
-
 		it("should return empty object when modelId or endpoint is missing", async () => {
 			const result1 = await getModelEndpoints({
 				router: "openrouter",

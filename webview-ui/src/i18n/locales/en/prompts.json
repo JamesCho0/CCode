@@ -14,7 +14,9 @@
 	},
 	"apiConfiguration": {
 		"title": "API Configuration",
-		"select": "Select which API configuration to use for this mode"
+		"select": "Select which API configuration to use for this mode",
+		"lockAcrossModes": "Use the same API configuration for all modes in this workspace",
+		"lockedDescription": "All modes are currently locked to use the same API configuration: \"{{config}}\". Uncheck the box above to set different configurations per mode."
 	},
 	"tools": {
 		"title": "Available Tools",

@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from "react"
+import { memo, useEffect, useRef, useState, useCallback } from "react"
 import { VSCodeTextField } from "@vscode/webview-ui-toolkit/react"
 import { AlertTriangle } from "lucide-react"
 
@@ -6,14 +6,12 @@ import type { ProviderSettingsEntry, OrganizationAllowList } from "@roo-code/typ
 
 import { useAppTranslation } from "@/i18n/TranslationContext"
 import {
-	type SearchableSelectOption,
 	Button,
 	Input,
 	Dialog,
 	DialogContent,
 	DialogTitle,
 	StandardTooltip,
-	SearchableSelect,
 } from "@/components/ui"
 
 interface ApiConfigManagerProps {
@@ -24,6 +22,7 @@ interface ApiConfigManagerProps {
 	onDeleteConfig: (configName: string) => void
 	onRenameConfig: (oldName: string, newName: string) => void
 	onUpsertConfig: (configName: string) => void
+	onReorderConfigs?: (orderedNames: string[]) => void
 }
 
 const ApiConfigManager = ({
@@ -34,6 +33,7 @@ const ApiConfigManager = ({
 	onDeleteConfig,
 	onRenameConfig,
 	onUpsertConfig,
+	onReorderConfigs,
 }: ApiConfigManagerProps) => {
 	const { t } = useAppTranslation()
 
@@ -42,6 +42,7 @@ const ApiConfigManager = ({
 	const [inputValue, setInputValue] = useState("")
 	const [newProfileName, setNewProfileName] = useState("")
 	const [error, setError] = useState<string | null>(null)
+	const [editingName, setEditingName] = useState<string | null>(null)
 	const inputRef = useRef<any>(null)
 	const newProfileInputRef = useRef<any>(null)
 
@@ -77,7 +78,7 @@ const ApiConfigManager = ({
 		}
 
 		// For rename, only block if trying to rename to a different existing profile.
-		if (!isNewProfile && nameExists && trimmed.toLowerCase() !== currentApiConfigName?.toLowerCase()) {
+		if (!isNewProfile && nameExists && trimmed.toLowerCase() !== editingName?.toLowerCase()) {
 			return t("settings:providers.nameExists")
 		}
 
@@ -93,6 +94,7 @@ const ApiConfigManager = ({
 	const resetRenameState = () => {
 		setIsRenaming(false)
 		setInputValue("")
+		setEditingName(null)
 		setError(null)
 	}
 
@@ -128,9 +130,10 @@ const ApiConfigManager = ({
 		setIsCreating(true)
 	}
 
-	const handleStartRename = () => {
+	const handleStartRename = (configName: string) => {
 		setIsRenaming(true)
-		setInputValue(currentApiConfigName || "")
+		setEditingName(configName)
+		setInputValue(configName)
 		setError(null)
 	}
 
@@ -147,12 +150,12 @@ const ApiConfigManager = ({
 			return
 		}
 
-		if (isRenaming && currentApiConfigName) {
-			if (currentApiConfigName === trimmedValue) {
+		if (isRenaming && editingName) {
+			if (editingName === trimmedValue) {
 				resetRenameState()
 				return
 			}
-			onRenameConfig(currentApiConfigName, trimmedValue)
+			onRenameConfig(editingName, trimmedValue)
 		}
 
 		resetRenameState()
@@ -171,131 +174,243 @@ const ApiConfigManager = ({
 		resetCreateState()
 	}
 
-	const handleDelete = () => {
-		if (!currentApiConfigName || !listApiConfigMeta || listApiConfigMeta.length <= 1) return
-
-		// Let the extension handle both deletion and selection.
-		onDeleteConfig(currentApiConfigName)
+	const handleDelete = (configName: string) => {
+		if (!configName || !listApiConfigMeta || listApiConfigMeta.length <= 1) return
+		onDeleteConfig(configName)
 	}
 
+	const handleMoveUp = useCallback((index: number) => {
+		if (!onReorderConfigs || index <= 0) return
+		const orderedNames = listApiConfigMeta.map((c) => c.name)
+		const newOrder = [...orderedNames]
+		;[newOrder[index - 1], newOrder[index]] = [newOrder[index], newOrder[index - 1]]
+		onReorderConfigs(newOrder)
+	}, [onReorderConfigs, listApiConfigMeta])
+
+	const handleMoveDown = useCallback((index: number) => {
+		if (!onReorderConfigs || index >= listApiConfigMeta.length - 1) return
+		const orderedNames = listApiConfigMeta.map((c) => c.name)
+		const newOrder = [...orderedNames]
+		;[newOrder[index], newOrder[index + 1]] = [newOrder[index + 1], newOrder[index]]
+		onReorderConfigs(newOrder)
+	}, [onReorderConfigs, listApiConfigMeta])
+
 	const isOnlyProfile = listApiConfigMeta?.length === 1
+
+	// Provider label lookup
+	const getProviderLabel = (provider?: string): string => {
+		if (!provider) return "—"
+		const labelMap: Record<string, string> = {
+			anthropic: "Anthropic",
+			openrouter: "OpenRouter",
+			openai: "OpenAI Compatible",
+			ollama: "Ollama",
+			"openai-codex": "OpenAI Codex",
+			"openai-native": "OpenAI",
+			deepseek: "DeepSeek",
+			"qwen-code": "Qwen Code",
+		}
+		return labelMap[provider] || provider
+	}
 
 	return (
 		<div className="flex flex-col gap-1">
 			<label className="block font-medium mb-1">{t("settings:providers.configProfile")}</label>
 
-			{isRenaming ? (
-				<div data-testid="rename-form">
-					<div className="flex items-center gap-1">
-						<VSCodeTextField
-							ref={inputRef}
-							value={inputValue}
-							onInput={(e: unknown) => {
-								const target = e as { target: { value: string } }
-								setInputValue(target.target.value)
-								setError(null)
-							}}
-							placeholder={t("settings:providers.enterNewName")}
-							onKeyDown={({ key }) => {
-								if (key === "Enter" && inputValue.trim()) {
-									handleSave()
-								} else if (key === "Escape") {
-									handleCancel()
-								}
-							}}
-							className="grow"
-						/>
-						<StandardTooltip content={t("settings:common.save")}>
-							<Button
-								variant="ghost"
-								size="icon"
-								disabled={!inputValue.trim()}
-								onClick={handleSave}
-								data-testid="save-rename-button">
-								<span className="codicon codicon-check" />
-							</Button>
-						</StandardTooltip>
-						<StandardTooltip content={t("settings:common.cancel")}>
-							<Button
-								variant="ghost"
-								size="icon"
-								onClick={handleCancel}
-								data-testid="cancel-rename-button">
-								<span className="codicon codicon-close" />
-							</Button>
-						</StandardTooltip>
-					</div>
-					{error && (
-						<div className="text-vscode-descriptionForeground text-sm mt-1" data-testid="error-message">
-							{error}
+			<div className="border border-vscode-input-border rounded overflow-hidden">
+				{/* Table Header */}
+				<div className="flex items-center bg-vscode-sideBar-background border-b border-vscode-input-border px-2 py-1.5 text-xs text-vscode-descriptionForeground font-medium">
+					<div className="w-16 shrink-0">{t("settings:common.order")}</div>
+					<div className="flex-1 min-w-0">{t("settings:providers.configProfile")}</div>
+					<div className="w-24 shrink-0 hidden sm:block">{t("settings:providers.apiProvider")}</div>
+					<div className="w-32 shrink-0 hidden sm:block">{t("settings:providers.model")}</div>
+					<div className="w-20 shrink-0 text-right">{t("settings:common.actions")}</div>
+				</div>
+
+				{/* Table Body */}
+				<div className="max-h-64 overflow-y-auto">
+					{listApiConfigMeta.map((config, index) => {
+						const valid = isProfileValid(config)
+						const isActive = config.name === currentApiConfigName
+						const isEditing = isRenaming && editingName === config.name
+
+						return (
+							<div
+								key={config.id || config.name}
+								className={`flex items-center px-2 py-1.5 border-b border-vscode-input-border last:border-b-0 cursor-pointer transition-colors ${
+									isActive
+										? "bg-vscode-list-activeSelectionBackground text-vscode-list-activeSelectionForeground"
+										: "hover:bg-vscode-list-hoverBackground"
+								}`}
+								onClick={() => {
+									if (!isEditing) {
+										handleSelectConfig(config.name)
+									}
+								}}
+								role="row"
+								data-testid={`config-row-${config.name}`}
+							>
+								{/* Order Buttons */}
+								<div className="w-16 shrink-0 flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+									<StandardTooltip content={t("settings:providers.moveUp")}>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="h-5 w-5"
+											disabled={index === 0 || !onReorderConfigs}
+											onClick={() => handleMoveUp(index)}
+											data-testid={`move-up-${config.name}`}
+										>
+											<span className="codicon codicon-chevron-up text-xs" />
+										</Button>
+									</StandardTooltip>
+									<StandardTooltip content={t("settings:providers.moveDown")}>
+										<Button
+											variant="ghost"
+											size="icon"
+											className="h-5 w-5"
+											disabled={index === listApiConfigMeta.length - 1 || !onReorderConfigs}
+											onClick={() => handleMoveDown(index)}
+											data-testid={`move-down-${config.name}`}
+										>
+											<span className="codicon codicon-chevron-down text-xs" />
+										</Button>
+									</StandardTooltip>
+								</div>
+
+								{/* Name (with rename inline editing) */}
+								<div className="flex-1 min-w-0 flex items-center gap-1">
+									{isEditing ? (
+										<div className="flex items-center gap-1 w-full" onClick={(e) => e.stopPropagation()} data-testid="rename-form">
+											<VSCodeTextField
+												ref={inputRef}
+												value={inputValue}
+												onInput={(e: unknown) => {
+													const target = e as { target: { value: string } }
+													setInputValue(target.target.value)
+													setError(null)
+												}}
+												placeholder={t("settings:providers.enterNewName")}
+												onKeyDown={({ key }) => {
+													if (key === "Enter" && inputValue.trim()) {
+														handleSave()
+													} else if (key === "Escape") {
+														handleCancel()
+													}
+												}}
+												className="grow"
+												data-testid="rename-input"
+											/>
+											<StandardTooltip content={t("settings:common.save")}>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-5 w-5"
+													disabled={!inputValue.trim()}
+													onClick={handleSave}
+													data-testid="save-rename-button">
+													<span className="codicon codicon-check text-xs" />
+												</Button>
+											</StandardTooltip>
+											<StandardTooltip content={t("settings:common.cancel")}>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-5 w-5"
+													onClick={handleCancel}
+													data-testid="cancel-rename-button">
+													<span className="codicon codicon-close text-xs" />
+												</Button>
+											</StandardTooltip>
+										</div>
+									) : (
+										<div className="flex items-center gap-1 min-w-0">
+											{!valid && (
+												<StandardTooltip content={t("settings:validation.profileInvalid")}>
+													<AlertTriangle size={14} className="text-vscode-errorForeground shrink-0" />
+												</StandardTooltip>
+											)}
+											<span className="truncate text-sm font-medium">
+												{config.name}
+											</span>
+											{isActive && (
+												<span className="codicon codicon-check text-vscode-focusBorder text-xs shrink-0" />
+											)}
+										</div>
+									)}
+								</div>
+
+								{/* Provider */}
+								<div className="w-24 shrink-0 hidden sm:block text-sm text-vscode-descriptionForeground truncate">
+									{getProviderLabel(config.apiProvider)}
+								</div>
+
+								{/* Model */}
+								<div className="w-32 shrink-0 hidden sm:block text-sm text-vscode-descriptionForeground truncate">
+									{config.modelId || "—"}
+								</div>
+
+								{/* Actions */}
+								<div className="w-20 shrink-0 flex items-center justify-end gap-0.5" onClick={(e) => e.stopPropagation()}>
+									{!isEditing && (
+										<>
+											<StandardTooltip content={t("settings:providers.renameProfile")}>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-5 w-5"
+													onClick={() => handleStartRename(config.name)}
+													data-testid={`rename-profile-${config.name}`}>
+													<span className="codicon codicon-edit text-xs" />
+												</Button>
+											</StandardTooltip>
+											<StandardTooltip
+												content={
+													isOnlyProfile
+														? t("settings:providers.cannotDeleteOnlyProfile")
+														: t("settings:providers.deleteProfile")
+												}>
+												<Button
+													variant="ghost"
+													size="icon"
+													className="h-5 w-5"
+													onClick={() => handleDelete(config.name)}
+													data-testid={`delete-profile-${config.name}`}
+													disabled={isOnlyProfile}>
+													<span className="codicon codicon-trash text-xs" />
+												</Button>
+											</StandardTooltip>
+										</>
+									)}
+								</div>
+							</div>
+						)
+					})}
+					{listApiConfigMeta.length === 0 && (
+						<div className="px-3 py-4 text-sm text-vscode-descriptionForeground text-center">
+							{t("settings:providers.noMatchFound")}
 						</div>
 					)}
 				</div>
-			) : (
-				<>
-					<div className="flex items-center gap-1">
-						<SearchableSelect
-							value={currentApiConfigName}
-							onValueChange={handleSelectConfig}
-							options={listApiConfigMeta.map((config) => {
-								const valid = isProfileValid(config)
-								return {
-									value: config.name,
-									label: config.name,
-									disabled: !valid,
-									icon: !valid ? (
-										<StandardTooltip content={t("settings:validation.profileInvalid")}>
-											<span>
-												<AlertTriangle size={16} className="mr-2 text-vscode-errorForeground" />
-											</span>
-										</StandardTooltip>
-									) : undefined,
-								} as SearchableSelectOption
-							})}
-							placeholder={t("settings:common.select")}
-							searchPlaceholder={t("settings:providers.searchPlaceholder")}
-							emptyMessage={t("settings:providers.noMatchFound")}
-							className="grow"
-							data-testid="select-component"
-						/>
-						<StandardTooltip content={t("settings:providers.addProfile")}>
-							<Button variant="ghost" size="icon" onClick={handleAdd} data-testid="add-profile-button">
-								<span className="codicon codicon-add" />
-							</Button>
-						</StandardTooltip>
-						{currentApiConfigName && (
-							<>
-								<StandardTooltip content={t("settings:providers.renameProfile")}>
-									<Button
-										variant="ghost"
-										size="icon"
-										onClick={handleStartRename}
-										data-testid="rename-profile-button">
-										<span className="codicon codicon-edit" />
-									</Button>
-								</StandardTooltip>
-								<StandardTooltip
-									content={
-										isOnlyProfile
-											? t("settings:providers.cannotDeleteOnlyProfile")
-											: t("settings:providers.deleteProfile")
-									}>
-									<Button
-										variant="ghost"
-										size="icon"
-										onClick={handleDelete}
-										data-testid="delete-profile-button"
-										disabled={isOnlyProfile}>
-										<span className="codicon codicon-trash" />
-									</Button>
-								</StandardTooltip>
-							</>
-						)}
-					</div>
-					<div className="text-vscode-descriptionForeground text-sm mt-1">
-						{t("settings:providers.description")}
-					</div>
-				</>
+			</div>
+
+			{/* Add Profile Button */}
+			<div className="flex items-center gap-1 mt-1">
+				<StandardTooltip content={t("settings:providers.addProfile")}>
+					<Button variant="ghost" size="icon" onClick={handleAdd} data-testid="add-profile-button">
+						<span className="codicon codicon-add" />
+					</Button>
+				</StandardTooltip>
+				<span className="text-xs text-vscode-descriptionForeground">
+					{t("settings:providers.description")}
+				</span>
+			</div>
+
+			{/* Error for rename */}
+			{isRenaming && error && (
+				<div className="text-vscode-errorForeground text-sm mt-1" data-testid="error-message">
+					{error}
+				</div>
 			)}
 
 			<Dialog

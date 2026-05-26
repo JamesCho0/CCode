@@ -1,6 +1,6 @@
 import { useAppTranslation } from "@/i18n/TranslationContext"
 
-import { Slider } from "@/components/ui"
+import { Slider, StandardTooltip } from "@/components/ui"
 
 interface RateLimitSecondsControlProps {
 	value: number
@@ -11,14 +11,19 @@ export const RateLimitSecondsControl = ({ value, onChange }: RateLimitSecondsCon
 	const { t } = useAppTranslation()
 
 	return (
-		<div className="flex flex-col gap-1">
-			<label className="block font-medium mb-1">{t("settings:providers.rateLimitSeconds.label")}</label>
-			<div className="flex items-center gap-2">
+		<div>
+			<div className="flex items-center gap-1">
+				<label className="font-medium shrink-0">{t("settings:providers.rateLimitSeconds.label")}</label>
+				<StandardTooltip
+					content={t("settings:providers.rateLimitSeconds.description")}
+					align="start">
+					<i
+						className="codicon codicon-info text-vscode-descriptionForeground"
+						style={{ fontSize: "12px" }}
+					/>
+				</StandardTooltip>
 				<Slider value={[value]} min={0} max={60} step={1} onValueChange={(newValue) => onChange(newValue[0])} />
-				<span className="w-10">{value}s</span>
-			</div>
-			<div className="text-sm text-vscode-descriptionForeground">
-				{t("settings:providers.rateLimitSeconds.description", { value })}
+				<span className="w-10 text-sm">{value}s</span>
 			</div>
 		</div>
 	)

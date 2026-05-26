@@ -170,14 +170,7 @@ describe("ProfileValidator", () => {
 		const apiModelProviders = [
 			"anthropic",
 			"openai-native",
-			"bedrock",
-			"vertex",
-			"gemini",
-			"mistral",
 			"deepseek",
-			"xai",
-			"sambanova",
-			"fireworks",
 		]
 
 		apiModelProviders.forEach((provider) => {
@@ -197,52 +190,6 @@ describe("ProfileValidator", () => {
 			})
 		})
 
-		// Test for litellm provider which uses litellmModelId
-		it(`should extract litellmModelId for litellm provider`, () => {
-			const allowList: OrganizationAllowList = {
-				allowAll: false,
-				providers: {
-					litellm: { allowAll: false, models: ["test-model"] },
-				},
-			}
-			const profile: ProviderSettings = {
-				apiProvider: "litellm" as any,
-				litellmModelId: "test-model",
-			}
-
-			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(true)
-		})
-
-		it("should extract vsCodeLmModelSelector.id for vscode-lm provider", () => {
-			const allowList: OrganizationAllowList = {
-				allowAll: false,
-				providers: {
-					"vscode-lm": { allowAll: false, models: ["copilot-gpt-3.5"] },
-				},
-			}
-			const profile: ProviderSettings = {
-				apiProvider: "vscode-lm",
-				vsCodeLmModelSelector: { id: "copilot-gpt-3.5" },
-			}
-
-			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(true)
-		})
-
-		it("should extract lmStudioModelId for lmstudio provider", () => {
-			const allowList: OrganizationAllowList = {
-				allowAll: false,
-				providers: {
-					lmstudio: { allowAll: false, models: ["lmstudio-model"] },
-				},
-			}
-			const profile: ProviderSettings = {
-				apiProvider: "lmstudio",
-				lmStudioModelId: "lmstudio-model",
-			}
-
-			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(true)
-		})
-
 		it("should extract openRouterModelId for openrouter provider", () => {
 			const allowList: OrganizationAllowList = {
 				allowAll: false,
@@ -256,35 +203,6 @@ describe("ProfileValidator", () => {
 			}
 
 			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(true)
-		})
-
-		it("should extract requestyModelId for requesty provider", () => {
-			const allowList: OrganizationAllowList = {
-				allowAll: false,
-				providers: {
-					requesty: { allowAll: false, models: ["requesty-model"] },
-				},
-			}
-			const profile: ProviderSettings = {
-				apiProvider: "requesty",
-				requestyModelId: "requesty-model",
-			}
-
-			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(true)
-		})
-
-		it("should handle providers with undefined models list gracefully", () => {
-			const allowList: OrganizationAllowList = {
-				allowAll: false,
-				providers: {
-					"fake-ai": { allowAll: false },
-				},
-			}
-			const profile: ProviderSettings = {
-				apiProvider: "fake-ai",
-			}
-
-			expect(ProfileValidator.isProfileAllowed(profile, allowList)).toBe(false)
 		})
 
 		it("should handle empty providers object", () => {

@@ -12,6 +12,7 @@ import TaskHeader, { TaskHeaderProps } from "../TaskHeader"
 vi.mock("react-i18next", () => ({
 	useTranslation: () => ({
 		t: (key: string) => key, // Simple mock that returns the key
+		i18n: { language: "en" },
 	}),
 	// Mock initReactI18next to prevent initialization errors in tests
 	initReactI18next: {

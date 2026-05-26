@@ -1,6 +1,6 @@
 import React from "react"
 import type { Metadata } from "next"
-import { Inter } from "next/font/google"
+import localFont from "next/font/local"
 import { SEO } from "@/lib/seo"
 import { ogImageUrl } from "@/lib/og"
 import { CookieConsentWrapper } from "@/components/CookieConsentWrapper"
@@ -12,7 +12,10 @@ import Shell from "./shell"
 
 import "./globals.css"
 
-const inter = Inter({ subsets: ["latin"] })
+const inter = localFont({
+	src: "../../public/fonts/Inter-Variable.woff2",
+	display: "swap",
+})
 
 const OG_TITLE = "Meet Roo Code"
 const OG_DESCRIPTION = "Your AI Software Engineering Team in the IDE and the Cloud."

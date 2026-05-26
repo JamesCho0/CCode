@@ -1,141 +1,128 @@
-<div align="center">
-<sub>
+# 为 Roo Code 做贡献
 
-<b>English</b> • [Català](locales/ca/CONTRIBUTING.md) • [Deutsch](locales/de/CONTRIBUTING.md) • [Español](locales/es/CONTRIBUTING.md) • [Français](locales/fr/CONTRIBUTING.md) • [हिंदी](locales/hi/CONTRIBUTING.md) • [Bahasa Indonesia](locales/id/CONTRIBUTING.md) • [Italiano](locales/it/CONTRIBUTING.md) • [日本語](locales/ja/CONTRIBUTING.md)
+Roo Code 是一个由社区驱动的项目，我们非常重视每一份贡献。为了简化协作，我们采用 [“问题优先” 的方法](#问题优先方法)，这意味着所有的 [拉取请求 (PR)](#提交拉取请求) 都必须首先链接到一个 GitHub 问题。请仔细阅读本指南。
 
-</sub>
-<sub>
+## 目录
 
-[한국어](locales/ko/CONTRIBUTING.md) • [Nederlands](locales/nl/CONTRIBUTING.md) • [Polski](locales/pl/CONTRIBUTING.md) • [Português (BR)](locales/pt-BR/CONTRIBUTING.md) • [Русский](locales/ru/CONTRIBUTING.md) • [Türkçe](locales/tr/CONTRIBUTING.md) • [Tiếng Việt](locales/vi/CONTRIBUTING.md) • [简体中文](locales/zh-CN/CONTRIBUTING.md) • [繁體中文](locales/zh-TW/CONTRIBUTING.md)
+- [在您贡献之前](#在您贡献之前)
+- [寻找和规划您的贡献](#寻找和规划您的贡献)
+- [开发和提交流程](#开发和提交流程)
+- [法律](#法律)
 
-</sub>
-</div>
+## 在您贡献之前
 
-# Contributing to Roo Code
+### 1. 行为准则
 
-Roo Code is a community-driven project, and we deeply value every contribution. To streamline collaboration, we operate on an [Issue-First](#issue-first-approach) basis, meaning all [Pull Requests (PRs)](#submitting-a-pull-request) must first be linked to a GitHub Issue. Please review this guide carefully.
+所有贡献者都必须遵守我们的 [行为准则](./CODE_OF_CONDUCT.md)。
 
-## Table of Contents
+### 2. 项目路线图
 
-- [Before You Contribute](#before-you-contribute)
-- [Finding & Planning Your Contribution](#finding--planning-your-contribution)
-- [Development & Submission Process](#development--submission-process)
-- [Legal](#legal)
+我们的路线图指导着项目的方向。请将您的贡献与这些关键目标保持一致：
 
-## Before You Contribute
+### 可靠性第一
 
-### 1. Code of Conduct
+- 确保差异编辑和命令执行始终可靠。
+- 减少阻碍常规使用的摩擦点。
+- 保证在所有地区和平台上的流畅操作。
+- 扩大对各种人工智能提供商和模型的强大支持。
 
-All contributors must adhere to our [Code of Conduct](./CODE_OF_CONDUCT.md).
+### 增强的用户体验
 
-### 2. Project Roadmap
+- 简化用户界面/用户体验，以提高清晰度和直观性。
+- 不断改进工作流程，以满足开发人员对日常使用工具的高期望。
 
-Our roadmap guides the project's direction. Align your contributions with these key goals:
+### 在代理性能上领先
 
-### Reliability First
+- 建立全面的评估基准 (evals) 来衡量真实世界的生产力。
+- 让每个人都能轻松运行和解释这些评估。
+- 发布能显示评估分数明显提高的改进。
 
-- Ensure diff editing and command execution are consistently reliable.
-- Reduce friction points that deter regular usage.
-- Guarantee smooth operation across all locales and platforms.
-- Expand robust support for a wide variety of AI providers and models.
+在您的 PR 中提及与这些领域的一致性。
 
-### Enhanced User Experience
+### 3. 加入 Roo Code 社区
 
-- Streamline the UI/UX for clarity and intuitiveness.
-- Continuously improve the workflow to meet the high expectations developers have for daily-use tools.
+- **主要方式：** 加入我们的 [Discord](https://discord.gg/roocode) 并私信 **Hannes Rudolph (`hrudolph`)**。
+- **替代方式：** 经验丰富的贡献者可以通过 [GitHub 项目](https://github.com/orgs/RooCodeInc/projects/1) 直接参与。
 
-### Leading on Agent Performance
+## 寻找和规划您的贡献
 
-- Establish comprehensive evaluation benchmarks (evals) to measure real-world productivity.
-- Make it easy for everyone to easily run and interpret these evals.
-- Ship improvements that demonstrate clear increases in eval scores.
+### 贡献类型
 
-Mention alignment with these areas in your PRs.
+- **错误修复：** 解决代码问题。
+- **新功能：** 添加功能。
+- **文档：** 改进指南和清晰度。
 
-### 3. Join the Roo Code Community
+### 问题优先方法
 
-- **Primary:** Join our [Discord](https://discord.gg/roocode) and DM **Hannes Rudolph (`hrudolph`)**.
-- **Alternative:** Experienced contributors can engage directly via [GitHub Projects](https://github.com/orgs/RooCodeInc/projects/1).
+所有贡献都始于使用我们精简模板的 GitHub 问题。
 
-## Finding & Planning Your Contribution
+- **检查现有问题**：在 [GitHub 问题](https://github.com/RooCodeInc/Roo-Code/issues) 中搜索。
+- **使用以下模板创建问题**：
+    - **增强功能：** “增强请求”模板（侧重于用户利益的简单语言）。
+    - **错误：** “错误报告”模板（最少的复现步骤 + 预期与实际 + 版本）。
+- **想参与其中吗？** 在问题上评论“领取”，并在[Discord](https://discord.gg/roocode)上私信 **Hannes Rudolph (`hrudolph`)** 以获得分配。分配将在帖子中确认。
+- **PR 必须链接到问题。** 未链接的 PR 可能会被关闭。
 
-### Types of Contributions
+### 决定做什么
 
-- **Bug Fixes:** Addressing code issues.
-- **New Features:** Adding functionality.
-- **Documentation:** Improving guides and clarity.
+- 查看 [GitHub 项目](https://github.com/orgs/RooCodeInc/projects/1) 中的“问题 [未分配]”问题。
+- 如需文档，请访问 [Roo Code 文档](https://github.com/RooCodeInc/Roo-Code-Docs)。
 
-### Issue-First Approach
+### 报告错误
 
-All contributions start with a GitHub Issue using our skinny templates.
+- 首先检查现有的报告。
+- 使用 [“错误报告”模板](https://github.com/RooCodeInc/Roo-Code/issues/new/choose) 创建一个新错误，并提供：
+    - 清晰、编号的复现步骤
+    - 预期与实际结果
+    - Roo Code 版本（必需）；如果相关，还需提供 API 提供商/模型
+- **安全问题**：通过 [安全公告](https://github.com/RooCodeInc/Roo-Code/security/advisories/new) 私下报告。
 
-- **Check existing issues**: Search [GitHub Issues](https://github.com/RooCodeInc/Roo-Code/issues).
-- **Create an issue** using:
-    - **Enhancements:** "Enhancement Request" template (plain language focused on user benefit).
-    - **Bugs:** "Bug Report" template (minimal repro + expected vs actual + version).
-- **Want to work on it?** Comment "Claiming" on the issue and DM **Hannes Rudolph (`hrudolph`)** on [Discord](https://discord.gg/roocode) to get assigned. Assignment will be confirmed in the thread.
-- **PRs must link to the issue.** Unlinked PRs may be closed.
+## 开发和提交流程
 
-### Deciding What to Work On
+### 开发设置
 
-- Check the [GitHub Project](https://github.com/orgs/RooCodeInc/projects/1) for "Issue [Unassigned]" issues.
-- For docs, visit [Roo Code Docs](https://github.com/RooCodeInc/Roo-Code-Docs).
-
-### Reporting Bugs
-
-- Check for existing reports first.
-- Create a new bug using the ["Bug Report" template](https://github.com/RooCodeInc/Roo-Code/issues/new/choose) with:
-    - Clear, numbered reproduction steps
-    - Expected vs actual result
-    - Roo Code version (required); API provider/model if relevant
-- **Security issues**: Report privately via [security advisories](https://github.com/RooCodeInc/Roo-Code/security/advisories/new).
-
-## Development & Submission Process
-
-### Development Setup
-
-1. **Fork & Clone:**
+1. **复刻和克隆：**
 
 ```
-git clone https://github.com/YOUR_USERNAME/Roo-Code.git
+git clone https://github.com/您的用户名/Roo-Code.git
 ```
 
-2. **Install Dependencies:**
+2. **安装依赖项：**
 
 ```
 pnpm install
 ```
 
-3. **Debugging:** Open with VS Code (`F5`).
+3. **调试：** 使用 VS Code 打开（`F5`）。
 
-### Writing Code Guidelines
+### 编码指南
 
-- One focused PR per feature or fix.
-- Follow ESLint and TypeScript best practices.
-- Write clear, descriptive commits referencing issues (e.g., `Fixes #123`).
-- Provide thorough testing (`npm test`).
-- Rebase onto the latest `main` branch before submission.
+- 每个功能或修复一个集中的 PR。
+- 遵循 ESLint 和 TypeScript 的最佳实践。
+- 编写清晰、描述性的提交，并引用问题（例如，`修复 #123`）。
+- 提供全面的测试（`npm test`）。
+- 在提交前变基到最新的 `main` 分支。
 
-### Submitting a Pull Request
+### 提交拉取请求
 
-- Begin as a **Draft PR** if seeking early feedback.
-- Clearly describe your changes following the Pull Request Template.
-- Link the issue in the PR description/title (e.g., "Fixes #123").
-- Provide screenshots/videos for UI changes.
-- Indicate if documentation updates are necessary.
+- 如果希望获得早期反馈，请以 **草稿 PR** 开始。
+- 遵循拉取请求模板，清晰地描述您的更改。
+- 在 PR 描述/标题中链接问题（例如，“修复 #123”）。
+- 为用户界面更改提供屏幕截图/视频。
+- 指明是否需要更新文档。
 
-### Pull Request Policy
+### 拉取请求政策
 
-- Must reference an assigned GitHub Issue. To get assigned: comment "Claiming" on the issue and DM **Hannes Rudolph (`hrudolph`)** on [Discord](https://discord.gg/roocode). Assignment will be confirmed in the thread.
-- Unlinked PRs may be closed.
-- PRs should pass CI tests, align with the roadmap, and have clear documentation.
+- 必须引用一个已分配的 GitHub 问题。要获得分配：在问题上评论“领取”，并在[Discord](https://discord.gg/roocode)上私信 **Hannes Rudolph (`hrudolph`)**。分配将在帖子中确认。
+- 未链接的 PR 可能会被关闭。
+- PR 必须通过 CI 测试，与路线图保持一致，并有清晰的文档。
 
-### Review Process
+### 审查流程
 
-- **Daily Triage:** Quick checks by maintainers.
-- **Weekly In-depth Review:** Comprehensive assessment.
-- **Iterate promptly** based on feedback.
+- **每日分类：** 维护人员进行快速检查。
+- **每周深入审查：** 全面评估。
+- **根据反馈及时迭代**。
 
-## Legal
+## 法律
 
-By contributing, you agree your contributions will be licensed under the Apache 2.0 License, consistent with Roo Code's licensing.
+通过贡献，您同意您的贡献将根据 Apache 2.0 许可证进行许可，这与 Roo Code 的许可一致。

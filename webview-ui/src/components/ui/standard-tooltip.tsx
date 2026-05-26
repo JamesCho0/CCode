@@ -74,7 +74,7 @@ export function StandardTooltip({
 				side={side}
 				align={align}
 				sideOffset={sideOffset}
-				className={`rounded-lg p-2 ${className}`}
+				className={`rounded-lg p-2 !text-wrap ${className}`}
 				style={style}>
 				{content}
 			</TooltipContent>

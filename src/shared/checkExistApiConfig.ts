@@ -17,11 +17,7 @@ export function checkExistKey(config: ProviderSettings | undefined) {
 
 	// Check additional non-secret configuration properties
 	const hasOtherConfig = [
-		config.awsRegion,
-		config.vertexProjectId,
 		config.ollamaModelId,
-		config.lmStudioModelId,
-		config.vsCodeLmModelSelector,
 	].some((value) => value !== undefined)
 
 	return hasSecretKey || hasOtherConfig

@@ -12,6 +12,7 @@ import { getModelMaxOutputTokens } from "@roo/api"
 import { findLastIndex } from "@roo/array"
 
 import { formatLargeNumber } from "@src/utils/format"
+import { formatPrice } from "@src/utils/formatPrice"
 import { cn } from "@src/lib/utils"
 import { StandardTooltip, Button, Table, TableBody, TableRow, TableCell, CircularProgress } from "@src/components/ui"
 import { useExtensionState } from "@src/context/ExtensionStateContext"
@@ -59,7 +60,7 @@ const TaskHeader = ({
 	handleCondenseContext,
 	todos,
 }: TaskHeaderProps) => {
-	const { t } = useTranslation()
+	const { t, i18n } = useTranslation()
 	const { apiConfiguration, currentTaskItem, clineMessages } = useExtensionState()
 	const { id: modelId, info: model } = useSelectedModel(apiConfiguration)
 	const [isTaskExpanded, setIsTaskExpanded] = useState(false)
@@ -433,7 +434,7 @@ const TaskHeader = ({
 													side="top"
 													sideOffset={8}>
 													<span>
-														${(aggregatedCost ?? totalCost).toFixed(2)}
+														{formatPrice(aggregatedCost ?? totalCost, i18n.language)}
 														{hasSubtasks && (
 															<span
 																className="text-xs ml-1"

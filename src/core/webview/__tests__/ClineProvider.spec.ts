@@ -2492,7 +2492,6 @@ describe("ClineProvider - Router Models", () => {
 				roo: mockModels,
 				litellm: mockModels,
 				ollama: {},
-				lmstudio: {},
 				"vercel-ai-gateway": mockModels,
 				poe: {},
 			},
@@ -2538,7 +2537,6 @@ describe("ClineProvider - Router Models", () => {
 				unbound: mockModels,
 				roo: mockModels,
 				ollama: {},
-				lmstudio: {},
 				litellm: {},
 				"vercel-ai-gateway": mockModels,
 				poe: {},
@@ -2634,38 +2632,10 @@ describe("ClineProvider - Router Models", () => {
 				roo: mockModels,
 				litellm: {},
 				ollama: {},
-				lmstudio: {},
 				"vercel-ai-gateway": mockModels,
 				poe: {},
 			},
 			values: undefined,
-		})
-	})
-
-	test("handles requestLmStudioModels with proper response", async () => {
-		await provider.resolveWebviewView(mockWebviewView)
-		const messageHandler = (mockWebviewView.webview.onDidReceiveMessage as any).mock.calls[0][0]
-
-		vi.spyOn(provider, "getState").mockResolvedValue({
-			apiConfiguration: {
-				lmStudioModelId: "model-1",
-				lmStudioBaseUrl: "http://localhost:1234",
-			},
-		} as any)
-
-		const mockModels = {
-			"model-1": { maxTokens: 4096, contextWindow: 8192, description: "Test model", supportsPromptCache: false },
-		}
-		const { getModels } = await import("../../../api/providers/fetchers/modelCache")
-		vi.mocked(getModels).mockResolvedValue(mockModels)
-
-		await messageHandler({
-			type: "requestLmStudioModels",
-		})
-
-		expect(getModels).toHaveBeenCalledWith({
-			provider: "lmstudio",
-			baseUrl: "http://localhost:1234",
 		})
 	})
 })

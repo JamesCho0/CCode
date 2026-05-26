@@ -39,8 +39,24 @@ export class ExecaTerminalProcess extends BaseTerminalProcess {
 		try {
 			this.isHot = true
 
+			const shellPath = BaseTerminal.getExecaShellPath()
+			const isPwshOnWindows =
+				process.platform === "win32" &&
+				shellPath !== undefined &&
+				shellPath.toLowerCase().includes("pwsh")
+
+			// On Windows, pwsh defaults to the system code page (e.g., GBK/CP936)
+			// for piped output, which causes Chinese characters to be garbled when
+			// read as UTF-8 by execa. Prepend a UTF-8 encoding directive to ensure
+			// the output stream is UTF-8 encoded.
+			let effectiveCommand = command
+			if (isPwshOnWindows) {
+				effectiveCommand =
+					`[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; ${command}`
+			}
+
 			this.subprocess = execa({
-				shell: BaseTerminal.getExecaShellPath() || true,
+				shell: shellPath || true,
 				cwd: this.terminal.getCurrentWorkingDirectory(),
 				all: true,
 				// Ignore stdin to ensure non-interactive mode and prevent hanging
@@ -51,7 +67,7 @@ export class ExecaTerminalProcess extends BaseTerminalProcess {
 					LANG: "en_US.UTF-8",
 					LC_ALL: "en_US.UTF-8",
 				},
-			})`${command}`
+			})`${effectiveCommand}`
 
 			this.pid = this.subprocess.pid
 
