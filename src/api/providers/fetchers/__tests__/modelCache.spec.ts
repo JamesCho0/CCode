@@ -38,9 +38,7 @@ vi.mock("fs", () => ({
 }))
 
 // Mock all the model fetchers
-vi.mock("../litellm")
 vi.mock("../openrouter")
-vi.mock("../requesty")
 
 // Mock ContextProxy with a simple static instance
 vi.mock("../../../core/config/ContextProxy", () => ({
@@ -61,8 +59,6 @@ import { getModels, getModelsFromCache } from "../modelCache"
 import { getOpenRouterModels } from "../openrouter"
 
 const mockGetOpenRouterModels = getOpenRouterModels as Mock<typeof getOpenRouterModels>
-
-const DUMMY_REQUESTY_KEY = "requesty-key-for-testing"
 
 describe("getModels with new GetModelsOptions", () => {
 	beforeEach(() => {

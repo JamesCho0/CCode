@@ -24,12 +24,10 @@ export interface ApiHandlerCreateMessageMetadata {
 	/**
 	 * Task ID used for tracking and provider-specific features:
 	 * - Roo: Sent as X-Roo-Task-ID header
-	 * - Requesty: Sent as trace_id
 	 */
 	taskId: string
 	/**
-	 * Current mode slug for provider-specific tracking:
-	 * - Requesty: Sent in extra metadata
+	 * Current mode slug for provider-specific tracking.
 	 */
 	mode?: string
 	suppressPreviousResponseId?: boolean

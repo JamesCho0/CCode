@@ -165,8 +165,6 @@ describe("ApiOptions Provider Filtering", () => {
 		// Dynamic providers (not in MODELS_BY_PROVIDER) should always be shown
 		expect(providerValues).toContain("openrouter")
 		expect(providerValues).toContain("ollama")
-		expect(providerValues).toContain("litellm")
-		expect(providerValues).toContain("requesty")
 	})
 
 	it("should filter static providers based on organization allow list", () => {

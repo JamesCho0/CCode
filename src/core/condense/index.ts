@@ -308,7 +308,7 @@ export async function summarizeConversation(options: SummarizeConversationOption
 	const messagesWithToolResults = injectSyntheticToolResults(messagesToSummarize)
 
 	// Transform tool_use and tool_result blocks to text representations.
-	// This is necessary because some providers (like Bedrock via LiteLLM) require the `tools` parameter
+	// This is necessary because some providers require the `tools` parameter
 	// when tool blocks are present. By converting them to text, we can send the conversation for
 	// summarization without needing to pass the tools parameter.
 	const messagesWithTextToolBlocks = transformMessagesForCondensing(

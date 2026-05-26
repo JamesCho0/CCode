@@ -347,20 +347,6 @@
 					"default": false,
 					"description": "%commands.preventCompletionWithOpenTodos.description%"
 				},
-				"roo-cline.vsCodeLmModelSelector": {
-					"type": "object",
-					"properties": {
-						"vendor": {
-							"type": "string",
-							"description": "%settings.vsCodeLmModelSelector.vendor.description%"
-						},
-						"family": {
-							"type": "string",
-							"description": "%settings.vsCodeLmModelSelector.family.description%"
-						}
-					},
-					"description": "%settings.vsCodeLmModelSelector.description%"
-				},
 				"roo-cline.customStoragePath": {
 					"type": "string",
 					"default": "",
@@ -448,10 +434,7 @@
 		"clean": "rimraf README.md CHANGELOG.md LICENSE dist logs mock .turbo"
 	},
 	"dependencies": {
-		"@ai-sdk/baseten": "^1.0.31",
-		"@ai-sdk/deepseek": "^2.0.18",
 		"@anthropic-ai/sdk": "^0.37.0",
-		"@google/genai": "^1.29.1",
 		"@modelcontextprotocol/sdk": "1.12.0",
 		"@qdrant/js-client-rest": "^1.14.0",
 		"@roo-code/cloud": "workspace:^",
@@ -460,7 +443,6 @@
 		"@roo-code/telemetry": "workspace:^",
 		"@roo-code/types": "workspace:^",
 		"@vscode/codicons": "^0.0.36",
-		"ai-sdk-provider-poe": "2.0.18",
 		"async-mutex": "^0.5.0",
 		"axios": "^1.12.0",
 		"cheerio": "^1.0.0",
@@ -477,7 +459,6 @@
 		"fzf": "^0.5.2",
 		"get-folder-size": "^5.0.0",
 		"global-agent": "^3.0.0",
-		"google-auth-library": "^9.15.1",
 		"gray-matter": "^4.0.3",
 		"i18next": "^25.0.0",
 		"ignore": "^7.0.3",
@@ -525,12 +506,10 @@
 		"web-tree-sitter": "^0.25.6",
 		"workerpool": "^9.2.0",
 		"yaml": "^2.8.0",
-		"zhipu-ai-provider": "^0.2.2",
 		"zod": "3.25.76"
 	},
 	"devDependencies": {
 		"@ai-sdk/openai-compatible": "^2.0.28",
-		"@openrouter/ai-sdk-provider": "^2.1.1",
 		"@roo-code/build": "workspace:^",
 		"@roo-code/config-eslint": "workspace:^",
 		"@roo-code/config-typescript": "workspace:^",

@@ -99,7 +99,7 @@ vi.mock("@/components/ui", () => ({
 		<div data-testid="slider">
 			<input
 				type="range"
-				value={Array.isArray(value) ? value[0] : (value || 0)}
+				value={Array.isArray(value) ? value[0] : value || 0}
 				onChange={(e) => onValueChange && onValueChange([parseFloat(e.target.value)])}
 			/>
 		</div>
@@ -202,29 +202,6 @@ vi.mock("../ThinkingBudget", () => ({
 		}
 		return null
 	},
-}))
-
-// Mock LiteLLM provider for tests
-vi.mock("../providers/LiteLLM", () => ({
-	LiteLLM: ({ apiConfiguration, setApiConfigurationField }: any) => (
-		<div data-testid="litellm-provider">
-			<input
-				data-testid="litellm-base-url"
-				type="text"
-				value={apiConfiguration.litellmBaseUrl || ""}
-				onChange={(e) => setApiConfigurationField("litellmBaseUrl", e.target.value)}
-				placeholder="Base URL"
-			/>
-			<input
-				data-testid="litellm-api-key"
-				type="password"
-				value={apiConfiguration.litellmApiKey || ""}
-				onChange={(e) => setApiConfigurationField("litellmApiKey", e.target.value)}
-				placeholder="API Key"
-			/>
-			<button data-testid="litellm-refresh-models">Refresh Models</button>
-		</div>
-	),
 }))
 
 // Mock Roo provider for tests

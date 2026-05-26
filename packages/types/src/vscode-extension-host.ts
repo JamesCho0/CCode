@@ -45,8 +45,6 @@ export interface ExtensionMessage {
 		| "routerModels"
 		| "openAiModels"
 		| "ollamaModels"
-		| "vsCodeLmModels"
-		| "vsCodeLmApiAvailable"
 		| "updatePrompt"
 		| "systemPrompt"
 		| "autoApprovalEnabled"
@@ -138,7 +136,6 @@ export interface ExtensionMessage {
 	routerModels?: RouterModels
 	openAiModels?: string[]
 	ollamaModels?: ModelRecord
-	vsCodeLmModels?: { vendor?: string; family?: string; version?: string; id?: string }[]
 	mcpServers?: McpServer[]
 	commits?: GitCommit[]
 	listApiConfig?: ProviderSettingsEntry[]
@@ -444,7 +441,6 @@ export interface WebviewMessage {
 		| "requestOllamaModels"
 		| "requestRooModels"
 		| "requestRooCreditBalance"
-		| "requestVsCodeLmModels"
 		| "openImage"
 		| "saveImage"
 		| "openFile"
@@ -654,11 +650,7 @@ export interface WebviewMessage {
 		// Global state settings
 		codebaseIndexEnabled: boolean
 		codebaseIndexQdrantUrl: string
-		codebaseIndexEmbedderProvider:
-			| "openai"
-			| "ollama"
-			| "openai-compatible"
-			| "openrouter"
+		codebaseIndexEmbedderProvider: "openai" | "ollama" | "openai-compatible" | "openrouter"
 		codebaseIndexEmbedderBaseUrl?: string
 		codebaseIndexEmbedderModelId: string
 		codebaseIndexEmbedderModelDimension?: number // Generic dimension for all providers

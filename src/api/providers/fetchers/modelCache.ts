@@ -80,7 +80,7 @@ async function fetchModelsFromProvider(options: GetModelsOptions): Promise<Model
  *
  * @param router - The router to fetch models from.
  * @param apiKey - Optional API key for the provider.
- * @param baseUrl - Optional base URL for the provider (currently used only for LiteLLM).
+ * @param baseUrl - Optional base URL for the provider.
  * @returns The models from the cache or the fetched models.
  */
 export const getModels = async (options: GetModelsOptions): Promise<ModelRecord> => {

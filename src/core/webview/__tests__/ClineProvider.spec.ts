@@ -485,7 +485,7 @@ describe("ClineProvider", () => {
 
 		// Verify Content Security Policy contains the necessary PostHog domains
 		expect(mockWebviewView.webview.html).toContain(
-			"connect-src vscode-webview://test-csp-source https://openrouter.ai https://api.requesty.ai https://ph.roocode.com",
+			"connect-src vscode-webview://test-csp-source https://openrouter.ai https://ph.roocode.com",
 		)
 
 		// Extract the script-src directive section and verify required security elements
@@ -2439,9 +2439,6 @@ describe("ClineProvider - Router Models", () => {
 		vi.spyOn(provider, "getState").mockResolvedValue({
 			apiConfiguration: {
 				openRouterApiKey: "openrouter-key",
-				requestyApiKey: "requesty-key",
-				litellmApiKey: "litellm-key",
-				litellmBaseUrl: "http://localhost:4000",
 			},
 		} as any)
 
@@ -2465,175 +2462,52 @@ describe("ClineProvider - Router Models", () => {
 
 		await messageHandler({ type: "requestRouterModels" })
 
-		// Verify getModels was called for each provider with correct options
+		// Verify getModels was called only for openrouter
 		expect(getModels).toHaveBeenCalledWith({ provider: "openrouter" })
-		expect(getModels).toHaveBeenCalledWith({ provider: "requesty", apiKey: "requesty-key" })
-		expect(getModels).toHaveBeenCalledWith({ provider: "unbound" })
-		expect(getModels).toHaveBeenCalledWith({ provider: "vercel-ai-gateway" })
-		expect(getModels).toHaveBeenCalledWith(
-			expect.objectContaining({
-				provider: "roo",
-				baseUrl: expect.any(String),
-			}),
-		)
-		expect(getModels).toHaveBeenCalledWith({
-			provider: "litellm",
-			apiKey: "litellm-key",
-			baseUrl: "http://localhost:4000",
-		})
+		expect(getModels).toHaveBeenCalledTimes(1)
 
-		// Verify response was sent
+		// Verify response was sent with only openrouter and ollama
 		expect(mockPostMessage).toHaveBeenCalledWith({
 			type: "routerModels",
 			routerModels: {
 				openrouter: mockModels,
-				requesty: mockModels,
-				unbound: mockModels,
-				roo: mockModels,
-				litellm: mockModels,
 				ollama: {},
-				"vercel-ai-gateway": mockModels,
-				poe: {},
 			},
 			values: undefined,
 		})
 	})
 
-	test("handles requestRouterModels with individual provider failures", async () => {
+	test("handles requestRouterModels with openrouter failure", async () => {
 		await provider.resolveWebviewView(mockWebviewView)
 		const messageHandler = (mockWebviewView.webview.onDidReceiveMessage as any).mock.calls[0][0]
 
 		vi.spyOn(provider, "getState").mockResolvedValue({
 			apiConfiguration: {
 				openRouterApiKey: "openrouter-key",
-				requestyApiKey: "requesty-key",
-				litellmApiKey: "litellm-key",
-				litellmBaseUrl: "http://localhost:4000",
 			},
 		} as any)
 
-		const mockModels = {
-			"model-1": { maxTokens: 4096, contextWindow: 8192, description: "Test model", supportsPromptCache: false },
-		}
 		const { getModels } = await import("../../../api/providers/fetchers/modelCache")
 
-		// Mock some providers to succeed and others to fail
-		vi.mocked(getModels)
-			.mockResolvedValueOnce(mockModels) // openrouter success
-			.mockRejectedValueOnce(new Error("Requesty API error")) // requesty fail
-			.mockResolvedValueOnce(mockModels) // unbound success
-			.mockResolvedValueOnce(mockModels) // vercel-ai-gateway success
-			.mockResolvedValueOnce(mockModels) // roo success
-			.mockRejectedValueOnce(new Error("LiteLLM connection failed")) // litellm fail
+		// Mock openrouter to fail
+		vi.mocked(getModels).mockRejectedValueOnce(new Error("OpenRouter API error"))
 
 		await messageHandler({ type: "requestRouterModels" })
 
-		// Verify main response includes successful providers and empty objects for failed ones
-		expect(mockPostMessage).toHaveBeenCalledWith({
-			type: "routerModels",
-			routerModels: {
-				openrouter: mockModels,
-				requesty: {},
-				unbound: mockModels,
-				roo: mockModels,
-				ollama: {},
-				litellm: {},
-				"vercel-ai-gateway": mockModels,
-				poe: {},
-			},
-			values: undefined,
-		})
-
-		// Verify error messages were sent for failed providers
+		// Verify error message was sent for failed provider
 		expect(mockPostMessage).toHaveBeenCalledWith({
 			type: "singleRouterModelFetchResponse",
 			success: false,
-			error: "Requesty API error",
-			values: { provider: "requesty" },
+			error: "OpenRouter API error",
+			values: { provider: "openrouter" },
 		})
 
-		expect(mockPostMessage).toHaveBeenCalledWith({
-			type: "singleRouterModelFetchResponse",
-			success: false,
-			error: "LiteLLM connection failed",
-			values: { provider: "litellm" },
-		})
-	})
-
-	test("handles requestRouterModels with LiteLLM values from message", async () => {
-		await provider.resolveWebviewView(mockWebviewView)
-		const messageHandler = (mockWebviewView.webview.onDidReceiveMessage as any).mock.calls[0][0]
-
-		// Mock state without LiteLLM config
-		vi.spyOn(provider, "getState").mockResolvedValue({
-			apiConfiguration: {
-				openRouterApiKey: "openrouter-key",
-				requestyApiKey: "requesty-key",
-				// No litellm config
-			},
-		} as any)
-
-		const mockModels = {
-			"model-1": { maxTokens: 4096, contextWindow: 8192, description: "Test model", supportsPromptCache: false },
-		}
-		const { getModels } = await import("../../../api/providers/fetchers/modelCache")
-		vi.mocked(getModels).mockResolvedValue(mockModels)
-
-		await messageHandler({
-			type: "requestRouterModels",
-			values: {
-				litellmApiKey: "message-litellm-key",
-				litellmBaseUrl: "http://message-url:4000",
-			},
-		})
-
-		// Verify LiteLLM was called with values from message
-		expect(getModels).toHaveBeenCalledWith({
-			provider: "litellm",
-			apiKey: "message-litellm-key",
-			baseUrl: "http://message-url:4000",
-		})
-	})
-
-	test("skips LiteLLM when neither config nor message values are provided", async () => {
-		await provider.resolveWebviewView(mockWebviewView)
-		const messageHandler = (mockWebviewView.webview.onDidReceiveMessage as any).mock.calls[0][0]
-
-		vi.spyOn(provider, "getState").mockResolvedValue({
-			apiConfiguration: {
-				openRouterApiKey: "openrouter-key",
-				requestyApiKey: "requesty-key",
-				// No litellm config
-			},
-		} as any)
-
-		const mockModels = {
-			"model-1": { maxTokens: 4096, contextWindow: 8192, description: "Test model", supportsPromptCache: false },
-		}
-		const { getModels } = await import("../../../api/providers/fetchers/modelCache")
-		vi.mocked(getModels).mockResolvedValue(mockModels)
-
-		await messageHandler({ type: "requestRouterModels" })
-
-		// Verify LiteLLM was NOT called
-		expect(getModels).not.toHaveBeenCalledWith(
-			expect.objectContaining({
-				provider: "litellm",
-			}),
-		)
-
-		// Verify response includes empty object for LiteLLM
+		// Verify main response includes empty object for failed openrouter
 		expect(mockPostMessage).toHaveBeenCalledWith({
 			type: "routerModels",
 			routerModels: {
-				openrouter: mockModels,
-				requesty: mockModels,
-				unbound: mockModels,
-				roo: mockModels,
-				litellm: {},
+				openrouter: {},
 				ollama: {},
-				"vercel-ai-gateway": mockModels,
-				poe: {},
 			},
 			values: undefined,
 		})

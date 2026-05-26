@@ -21,8 +21,8 @@ import {
 	convertToOpenAiMessages,
 	sanitizeGeminiMessages,
 	consolidateReasoningDetails,
+	normalizeMistralToolCallId,
 } from "../transform/openai-format"
-import { normalizeMistralToolCallId } from "../transform/mistral-format"
 import { ApiStreamChunk } from "../transform/stream"
 import { convertToR1Format } from "../transform/r1-format"
 import { addCacheBreakpoints as addAnthropicCacheBreakpoints } from "../transform/caching/anthropic"

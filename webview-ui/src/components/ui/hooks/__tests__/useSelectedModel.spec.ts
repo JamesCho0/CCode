@@ -5,11 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { renderHook } from "@testing-library/react"
 import type { Mock } from "vitest"
 
-import {
-	ProviderSettings,
-	ModelInfo,
-	openAiModelInfoSaneDefaults,
-} from "@roo-code/types"
+import { ProviderSettings, ModelInfo, openAiModelInfoSaneDefaults } from "@roo-code/types"
 
 import { useSelectedModel } from "../useSelectedModel"
 import { useRouterModels } from "../useRouterModels"
@@ -58,8 +54,6 @@ describe("useSelectedModel", () => {
 					openrouter: {
 						"test-model": baseModelInfo,
 					},
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -119,8 +113,6 @@ describe("useSelectedModel", () => {
 							cacheReadsPrice: 0.3,
 						},
 					},
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -184,8 +176,6 @@ describe("useSelectedModel", () => {
 					openrouter: {
 						"test-model": baseModelInfo,
 					},
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -236,8 +226,6 @@ describe("useSelectedModel", () => {
 			mockUseRouterModels.mockReturnValue({
 				data: {
 					openrouter: { "test-model": baseModelInfo },
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -277,8 +265,6 @@ describe("useSelectedModel", () => {
 							cacheReadsPrice: 0.3,
 						},
 					},
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -338,7 +324,7 @@ describe("useSelectedModel", () => {
 
 		it("should NOT set loading when openrouter provider metadata is loading but provider is static (anthropic)", () => {
 			mockUseRouterModels.mockReturnValue({
-				data: { openrouter: {}, requesty: {}, litellm: {} },
+				data: { openrouter: {} },
 				isLoading: false,
 				isError: false,
 			} as any)
@@ -437,8 +423,6 @@ describe("useSelectedModel", () => {
 			mockUseRouterModels.mockReturnValue({
 				data: {
 					openrouter: {},
-					requesty: {},
-					litellm: {},
 				},
 				isLoading: false,
 				isError: false,
@@ -512,5 +496,4 @@ describe("useSelectedModel", () => {
 			expect(result.current.info).toEqual(customModelInfo)
 		})
 	})
-
 })

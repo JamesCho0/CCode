@@ -68,28 +68,20 @@ describe("webviewMessageHandler - requestRouterModels provider filter", () => {
 		// Default mock: return distinct model maps per provider so we can verify keys
 		getModelsMock.mockImplementation(async (options: any) => {
 			switch (options?.provider) {
-				case "roo":
-					return { "roo/sonnet": { contextWindow: 8192, supportsPromptCache: false } }
 				case "openrouter":
 					return { "openrouter/qwen2.5": { contextWindow: 32768, supportsPromptCache: false } }
-				case "requesty":
-					return { "requesty/model": { contextWindow: 8192, supportsPromptCache: false } }
-				case "vercel-ai-gateway":
-					return { "vercel/model": { contextWindow: 8192, supportsPromptCache: false } }
-				case "litellm":
-					return { "litellm/model": { contextWindow: 8192, supportsPromptCache: false } }
 				default:
 					return {}
 			}
 		})
 	})
 
-	it("fetches only requested provider when values.provider is present ('roo')", async () => {
+	it("fetches only requested provider when values.provider is present ('openrouter')", async () => {
 		await webviewMessageHandler(
 			mockProvider as any,
 			{
 				type: "requestRouterModels",
-				values: { provider: "roo" },
+				values: { provider: "openrouter" },
 			} as any,
 		)
 
@@ -105,14 +97,14 @@ describe("webviewMessageHandler - requestRouterModels provider filter", () => {
 		const payload = call[0]
 		const routerModels = payload.routerModels as Record<string, Record<string, any>>
 
-		// Only "roo" key should be present
+		// Only "openrouter" key should be present
 		const keys = Object.keys(routerModels)
-		expect(keys).toEqual(["roo"])
-		expect(Object.keys(routerModels.roo || {})).toContain("roo/sonnet")
+		expect(keys).toEqual(["openrouter"])
+		expect(Object.keys(routerModels.openrouter || {})).toContain("openrouter/qwen2.5")
 
-		// getModels should have been called exactly once for roo
+		// getModels should have been called exactly once for openrouter
 		const providersCalled = getModelsMock.mock.calls.map((c: any[]) => c[0]?.provider)
-		expect(providersCalled).toEqual(["roo"])
+		expect(providersCalled).toEqual(["openrouter"])
 	})
 
 	it("defaults to aggregate fetching when no provider filter is sent", async () => {
@@ -129,91 +121,8 @@ describe("webviewMessageHandler - requestRouterModels provider filter", () => {
 		expect(call).toBeTruthy()
 		const routerModels = call[0].routerModels as Record<string, Record<string, any>>
 
-		// Aggregate handler initializes many known routers - ensure a few expected keys exist
+		// Aggregate handler initializes openrouter and ollama
 		expect(routerModels).toHaveProperty("openrouter")
-		expect(routerModels).toHaveProperty("roo")
-		expect(routerModels).toHaveProperty("requesty")
-	})
-
-	it("supports filtering another single provider ('openrouter')", async () => {
-		await webviewMessageHandler(
-			mockProvider as any,
-			{
-				type: "requestRouterModels",
-				values: { provider: "openrouter" },
-			} as any,
-		)
-
-		const call = (mockProvider.postMessageToWebview as any).mock.calls.find(
-			(c: any[]) => c[0]?.type === "routerModels",
-		)
-		expect(call).toBeTruthy()
-		const routerModels = call[0].routerModels as Record<string, Record<string, any>>
-		const keys = Object.keys(routerModels)
-
-		expect(keys).toEqual(["openrouter"])
-		expect(Object.keys(routerModels.openrouter || {})).toContain("openrouter/qwen2.5")
-
-		const providersCalled = getModelsMock.mock.calls.map((c: any[]) => c[0]?.provider)
-		expect(providersCalled).toEqual(["openrouter"])
-	})
-
-	it("flushes cache when LiteLLM credentials are provided in message values", async () => {
-		// Provide LiteLLM credentials via message.values (simulating Refresh Models button)
-		await webviewMessageHandler(
-			mockProvider as any,
-			{
-				type: "requestRouterModels",
-				values: {
-					litellmApiKey: "test-api-key",
-					litellmBaseUrl: "http://localhost:4000",
-				},
-			} as any,
-		)
-
-		// flushModels should have been called for litellm with refresh=true and credentials
-		expect(flushModelsMock).toHaveBeenCalledWith(
-			{ provider: "litellm", apiKey: "test-api-key", baseUrl: "http://localhost:4000" },
-			true,
-		)
-
-		// getModels should have been called with the provided credentials
-		const litellmCalls = getModelsMock.mock.calls.filter((c: any[]) => c[0]?.provider === "litellm")
-		expect(litellmCalls.length).toBe(1)
-		expect(litellmCalls[0][0]).toEqual({
-			provider: "litellm",
-			apiKey: "test-api-key",
-			baseUrl: "http://localhost:4000",
-		})
-	})
-
-	it("does not flush cache when using stored LiteLLM credentials", async () => {
-		// Provide stored credentials via apiConfiguration
-		mockProvider.getState.mockResolvedValue({
-			apiConfiguration: {
-				litellmApiKey: "stored-api-key",
-				litellmBaseUrl: "http://stored:4000",
-			},
-		})
-
-		await webviewMessageHandler(
-			mockProvider as any,
-			{
-				type: "requestRouterModels",
-			} as any,
-		)
-
-		// flushModels should NOT have been called for litellm
-		const litellmFlushCalls = flushModelsMock.mock.calls.filter((c: any[]) => c[0] === "litellm")
-		expect(litellmFlushCalls.length).toBe(0)
-
-		// getModels should still have been called with stored credentials
-		const litellmCalls = getModelsMock.mock.calls.filter((c: any[]) => c[0]?.provider === "litellm")
-		expect(litellmCalls.length).toBe(1)
-		expect(litellmCalls[0][0]).toEqual({
-			provider: "litellm",
-			apiKey: "stored-api-key",
-			baseUrl: "http://stored:4000",
-		})
+		expect(routerModels).toHaveProperty("ollama")
 	})
 })
