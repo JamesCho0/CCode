@@ -9,7 +9,7 @@ import {
 	sanitizeGeminiMessages,
 	ReasoningDetail,
 } from "../openai-format"
-import { normalizeMistralToolCallId } from "../mistral-format"
+import { normalizeMistralToolCallId } from "../openai-format"
 
 describe("convertToOpenAiMessages", () => {
 	it("should convert simple text messages", () => {

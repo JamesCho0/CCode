@@ -94,7 +94,6 @@ describe("OpenAiHandler timeout configuration", () => {
 			openAiModelId: "gpt-4",
 			openAiBaseUrl: "https://myinstance.openai.azure.com",
 			openAiApiKey: "test-key",
-			openAiUseAzure: true,
 		}
 
 		new OpenAiHandler(options)
