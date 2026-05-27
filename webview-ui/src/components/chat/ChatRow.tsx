@@ -182,8 +182,16 @@ export const ChatRowContent = ({
 }: ChatRowContentProps) => {
 	const { t, i18n } = useTranslation()
 
-	const { mcpServers, alwaysAllowMcp, currentCheckpoint, mode, apiConfiguration, clineMessages, currentTaskItem, currentApiConfigName } =
-		useExtensionState()
+	const {
+		mcpServers,
+		alwaysAllowMcp,
+		currentCheckpoint,
+		mode,
+		apiConfiguration,
+		clineMessages,
+		currentTaskItem,
+		currentApiConfigName,
+	} = useExtensionState()
 	const { info: model, id: currentModelId } = useSelectedModel(apiConfiguration)
 
 	// Use message-level apiConfigName and modelId when available (preserves history),
@@ -309,8 +317,16 @@ export const ChatRowContent = ({
 					),
 					<span style={{ color: normalColor, fontWeight: "bold" }}>
 						{mcpServerUse.type === "use_mcp_tool"
-							? t("chat:mcp.wantsToUseTool", { serverName: mcpServerUse.serverName, configProfile: displayApiConfigName, model: displayModelId })
-							: t("chat:mcp.wantsToAccessResource", { serverName: mcpServerUse.serverName, configProfile: displayApiConfigName, model: displayModelId })}
+							? t("chat:mcp.wantsToUseTool", {
+									serverName: mcpServerUse.serverName,
+									configProfile: displayApiConfigName,
+									model: displayModelId,
+								})
+							: t("chat:mcp.wantsToAccessResource", {
+									serverName: mcpServerUse.serverName,
+									configProfile: displayApiConfigName,
+									model: displayModelId,
+								})}
 					</span>,
 				]
 			case "completion_result":
@@ -325,7 +341,11 @@ export const ChatRowContent = ({
 			case "api_req_failover": {
 				const failoverData = (() => {
 					if (!message.text) return null
-					try { return JSON.parse(message.text) } catch { return null }
+					try {
+						return JSON.parse(message.text)
+					} catch {
+						return null
+					}
 				})()
 				const reason = failoverData?.reason
 				let titleText: string
@@ -403,7 +423,12 @@ export const ChatRowContent = ({
 			case "followup":
 				return [
 					<MessageCircleQuestionMark className="w-4 shrink-0" aria-label="Question icon" />,
-					<span style={{ color: normalColor, fontWeight: "bold" }}>{t("chat:questions.hasQuestion", { configProfile: displayApiConfigName, model: displayModelId })}</span>,
+					<span style={{ color: normalColor, fontWeight: "bold" }}>
+						{t("chat:questions.hasQuestion", {
+							configProfile: displayApiConfigName,
+							model: displayModelId,
+						})}
+					</span>,
 				]
 			default:
 				return [null, null]
@@ -418,6 +443,8 @@ export const ChatRowContent = ({
 		apiRequestFailedMessage,
 		t,
 		isLast,
+		displayApiConfigName,
+		displayModelId,
 	])
 
 	const headerStyle: React.CSSProperties = {
@@ -480,7 +507,10 @@ export const ChatRowContent = ({
 							<div style={headerStyle}>
 								<FileDiff className="w-4 shrink-0" aria-label="Batch diff icon" />
 								<span style={{ fontWeight: "bold" }}>
-									{t("chat:fileOperations.wantsToApplyBatchChanges", { configProfile: displayApiConfigName, model: displayModelId })}
+									{t("chat:fileOperations.wantsToApplyBatchChanges", {
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									})}
 								</span>
 							</div>
 							<BatchDiffApproval files={tool.batchDiffs} ts={message.ts} />
@@ -570,13 +600,22 @@ export const ChatRowContent = ({
 								<Trans
 									i18nKey="chat:codebaseSearch.wantsToSearchWithPath"
 									components={{ code: <code></code> }}
-									values={{ query: tool.query, path: tool.path, configProfile: displayApiConfigName, model: displayModelId }}
+									values={{
+										query: tool.query,
+										path: tool.path,
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									}}
 								/>
 							) : (
 								<Trans
 									i18nKey="chat:codebaseSearch.wantsToSearch"
 									components={{ code: <code></code> }}
-									values={{ query: tool.query, configProfile: displayApiConfigName, model: displayModelId }}
+									values={{
+										query: tool.query,
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									}}
 								/>
 							)}
 						</span>
@@ -600,7 +639,10 @@ export const ChatRowContent = ({
 							<div style={headerStyle}>
 								<Eye className="w-4 shrink-0" aria-label="View files icon" />
 								<span style={{ fontWeight: "bold" }}>
-									{t("chat:fileOperations.wantsToReadMultiple", { configProfile: displayApiConfigName, model: displayModelId })}
+									{t("chat:fileOperations.wantsToReadMultiple", {
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									})}
 								</span>
 							</div>
 							<BatchFilePermission
@@ -667,7 +709,15 @@ export const ChatRowContent = ({
 						<div style={headerStyle}>
 							{toolIcon("book")}
 							<span style={{ fontWeight: "bold" }}>
-								{message.type === "ask" ? t("chat:skill.wantsToLoad", { configProfile: displayApiConfigName, model: displayModelId }) : t("chat:skill.didLoad", { configProfile: displayApiConfigName, model: displayModelId })}
+								{message.type === "ask"
+									? t("chat:skill.wantsToLoad", {
+											configProfile: displayApiConfigName,
+											model: displayModelId,
+										})
+									: t("chat:skill.didLoad", {
+											configProfile: displayApiConfigName,
+											model: displayModelId,
+										})}
 							</span>
 						</div>
 						<div
@@ -897,7 +947,11 @@ export const ChatRowContent = ({
 								<Trans
 									i18nKey="chat:subtasks.wantsToCreate"
 									components={{ code: <code>{tool.mode}</code> }}
-									values={{ mode: tool.mode, configProfile: displayApiConfigName, model: displayModelId }}
+									values={{
+										mode: tool.mode,
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									}}
 								/>
 							</span>
 						</div>
@@ -923,7 +977,12 @@ export const ChatRowContent = ({
 					<>
 						<div style={headerStyle}>
 							{toolIcon("check-all")}
-							<span style={{ fontWeight: "bold" }}>{t("chat:subtasks.wantsToFinish", { configProfile: displayApiConfigName, model: displayModelId })}</span>
+							<span style={{ fontWeight: "bold" }}>
+								{t("chat:subtasks.wantsToFinish", {
+									configProfile: displayApiConfigName,
+									model: displayModelId,
+								})}
+							</span>
 						</div>
 						<div className="text-muted-foreground pl-6">
 							<MarkdownBlock markdown={t("chat:subtasks.completionInstructions")} />
@@ -938,8 +997,14 @@ export const ChatRowContent = ({
 							{toolIcon("play")}
 							<span style={{ fontWeight: "bold" }}>
 								{message.type === "ask"
-									? t("chat:slashCommand.wantsToRun", { configProfile: displayApiConfigName, model: displayModelId })
-									: t("chat:slashCommand.didRun", { configProfile: displayApiConfigName, model: displayModelId })}
+									? t("chat:slashCommand.wantsToRun", {
+											configProfile: displayApiConfigName,
+											model: displayModelId,
+										})
+									: t("chat:slashCommand.didRun", {
+											configProfile: displayApiConfigName,
+											model: displayModelId,
+										})}
 							</span>
 						</div>
 						<div
@@ -1192,7 +1257,11 @@ export const ChatRowContent = ({
 				case "api_req_failover": {
 					const failoverData = (() => {
 						if (!message.text) return null
-						try { return JSON.parse(message.text) } catch { return null }
+						try {
+							return JSON.parse(message.text)
+						} catch {
+							return null
+						}
 					})()
 					return (
 						<div style={{ ...headerStyle, marginBottom: 0 }}>
@@ -1252,7 +1321,12 @@ export const ChatRowContent = ({
 						<div className="group">
 							<div style={headerStyle}>
 								<MessageCircle className="w-4 shrink-0" aria-label="Speech bubble icon" />
-								<span style={{ fontWeight: "bold" }}>{t("chat:text.rooSaid", { configProfile: displayApiConfigName, model: displayModelId })}</span>
+								<span style={{ fontWeight: "bold" }}>
+									{t("chat:text.rooSaid", {
+										configProfile: displayApiConfigName,
+										model: displayModelId,
+									})}
+								</span>
 								<div style={{ flexGrow: 1 }} />
 								<OpenMarkdownPreviewButton markdown={message.text} />
 							</div>
@@ -1389,7 +1463,13 @@ export const ChatRowContent = ({
 
 					// Fallback for generic errors
 					return (
-						<ErrorRow type="error" message={message.text || t("chat:error")} errorDetails={message.text} apiConfigName={displayApiConfigName} modelId={displayModelId} />
+						<ErrorRow
+							type="error"
+							message={message.text || t("chat:error")}
+							errorDetails={message.text}
+							apiConfigName={displayApiConfigName}
+							modelId={displayModelId}
+						/>
 					)
 				case "completion_result":
 					return (
@@ -1488,7 +1568,12 @@ export const ChatRowContent = ({
 												color: "var(--vscode-foreground)",
 												marginBottom: "-1.5px",
 											}}></span>
-										<span style={{ fontWeight: "bold" }}>{t("chat:slashCommand.didRun", { configProfile: displayApiConfigName, model: displayModelId })}</span>
+										<span style={{ fontWeight: "bold" }}>
+											{t("chat:slashCommand.didRun", {
+												configProfile: displayApiConfigName,
+												model: displayModelId,
+											})}
+										</span>
 									</div>
 									<div className="pl-6">
 										<ToolUseBlock>
@@ -1581,7 +1666,12 @@ export const ChatRowContent = ({
 							return (
 								<div style={headerStyle}>
 									<FileCode2 className="w-4 shrink-0" aria-label="Read command output icon" />
-									<span style={{ fontWeight: "bold" }}>{t("chat:readCommandOutput.title", { configProfile: displayApiConfigName, model: displayModelId })}</span>
+									<span style={{ fontWeight: "bold" }}>
+										{t("chat:readCommandOutput.title", {
+											configProfile: displayApiConfigName,
+											model: displayModelId,
+										})}
+									</span>
 									{infoText && (
 										<span
 											className="text-xs ml-1"
@@ -1651,7 +1741,15 @@ export const ChatRowContent = ({
 		case "ask":
 			switch (message.ask) {
 				case "mistake_limit_reached":
-					return <ErrorRow type="mistake_limit" message={message.text || ""} errorDetails={message.text} apiConfigName={displayApiConfigName} modelId={displayModelId} />
+					return (
+						<ErrorRow
+							type="mistake_limit"
+							message={message.text || ""}
+							errorDetails={message.text}
+							apiConfigName={displayApiConfigName}
+							modelId={displayModelId}
+						/>
+					)
 				case "command":
 					return (
 						<CommandExecution

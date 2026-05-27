@@ -1,6 +1,4 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react"
-import { VSCodeLink } from "@vscode/webview-ui-toolkit/react"
-import { Trans } from "react-i18next"
 import { ChevronsUpDown, Check, X, Info } from "lucide-react"
 
 import { type ProviderSettings, type ModelInfo, type OrganizationAllowList } from "@roo-code/types"
@@ -26,13 +24,7 @@ import { useEscapeKey } from "@src/hooks/useEscapeKey"
 import { ModelInfoView } from "./ModelInfoView"
 import { ApiErrorMessage } from "./ApiErrorMessage"
 
-type ModelIdKey = keyof Pick<
-	ProviderSettings,
-	| "openRouterModelId"
-	| "openAiModelId"
-	| "apiModelId"
-	| "ollamaModelId"
->
+type ModelIdKey = keyof Pick<ProviderSettings, "openRouterModelId" | "openAiModelId" | "apiModelId" | "ollamaModelId">
 
 interface ModelPickerProps {
 	defaultModelId: string
@@ -64,8 +56,8 @@ export const ModelPicker = ({
 	defaultModelId,
 	models,
 	modelIdKey,
-	serviceName,
-	serviceUrl,
+	serviceName: _serviceName,
+	serviceUrl: _serviceUrl,
 	apiConfiguration,
 	setApiConfigurationField,
 	organizationAllowList,
