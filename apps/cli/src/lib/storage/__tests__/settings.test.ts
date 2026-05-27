@@ -150,7 +150,7 @@ describe("Settings Storage", () => {
 			await saveSettings({
 				onboardingProviderChoice: OnboardingProviderChoice.Byok,
 				mode: "architect",
-				provider: "gemini" as const,
+				provider: "openrouter" as const,
 			})
 
 			await resetOnboarding()
