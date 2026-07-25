@@ -382,15 +382,15 @@ describe("RooIgnoreController", () => {
 
 	describe("getInstructions", () => {
 		/**
-		 * Tests instructions generation with .rooignore
+		 * Tests instructions generation with .rooignore (English, default)
 		 */
-		it("should generate formatted instructions when .rooignore exists", async () => {
+		it("should generate English instructions when .rooignore exists and language is not zh", async () => {
 			// Setup .rooignore content
 			mockFileExists.mockResolvedValue(true)
 			mockReadFile.mockResolvedValue("node_modules\n.git\nsecrets/**")
 			await controller.initialize()
 
-			const instructions = controller.getInstructions()
+			const instructions = controller.getInstructions("en")
 
 			// Verify instruction format
 			expect(instructions).toContain("# .rooignore")
@@ -398,6 +398,25 @@ describe("RooIgnoreController", () => {
 			expect(instructions).toContain("node_modules")
 			expect(instructions).toContain(".git")
 			expect(instructions).toContain("secrets/**")
+			expect(instructions).toContain("root-level .rooignore file")
+		})
+
+		/**
+		 * Tests instructions generation with .rooignore (Chinese)
+		 */
+		it("should generate Chinese instructions when language is zh-CN", async () => {
+			mockFileExists.mockResolvedValue(true)
+			mockReadFile.mockResolvedValue("node_modules\n.git\nsecrets/**")
+			await controller.initialize()
+
+			const instructions = controller.getInstructions("zh-CN")
+
+			expect(instructions).toContain("# .rooignore")
+			expect(instructions).toContain(LOCK_TEXT_SYMBOL)
+			expect(instructions).toContain("node_modules")
+			expect(instructions).toContain(".git")
+			expect(instructions).toContain("secrets/**")
+			expect(instructions).toContain("根目录下的 .rooignore 文件")
 		})
 
 		/**

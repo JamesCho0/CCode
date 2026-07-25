@@ -11,7 +11,7 @@ This file provides functionality to perform regex searches on files using ripgre
 Inspired by: https://github.com/DiscreteTom/vscode-ripgrep-utils
 
 Key components:
-1. getBinPath: Locates the ripgrep binary within the VSCode installation.
+1. getRgPath: Locates the ripgrep binary within the VSCode installation.
 2. execRipgrep: Executes the ripgrep command and returns the output.
 3. regexSearchFiles: The main function that performs regex searches on files.
    - Parameters:
@@ -82,13 +82,22 @@ export function truncateLine(line: string, maxLength: number = MAX_LINE_LENGTH):
 /**
  * Get the path to the ripgrep binary within the VSCode installation
  */
-export async function getBinPath(vscodeAppRoot: string): Promise<string | undefined> {
+export async function getRgPath(vscodeAppRoot: string): Promise<string | undefined> {
 	const checkPath = async (pkgFolder: string) => {
 		const fullPath = path.join(vscodeAppRoot, pkgFolder, binName)
 		return (await fileExistsAtPath(fullPath)) ? fullPath : undefined
 	}
 
+	const platform = process.platform
+	const arch = process.arch
+	let platArch: string | undefined
+	if (platform === "win32") {
+		platArch = arch === "x64" ? "win32-x64" : "win32-arm64"
+	} else {
+		platArch = arch === "x64" ? "linux-x64" : "linux-arm64"
+	}
 	return (
+		(await checkPath(`node_modules/@vscode/ripgrep-universal/bin/${platArch}`)) ||
 		(await checkPath("node_modules/@vscode/ripgrep/bin/")) ||
 		(await checkPath("node_modules/vscode-ripgrep/bin")) ||
 		(await checkPath("node_modules.asar.unpacked/vscode-ripgrep/bin/")) ||
@@ -144,7 +153,7 @@ export async function regexSearchFiles(
 	rooIgnoreController?: RooIgnoreController,
 ): Promise<string> {
 	const vscodeAppRoot = vscode.env.appRoot
-	const rgPath = await getBinPath(vscodeAppRoot)
+	const rgPath = await getRgPath(vscodeAppRoot)
 
 	if (!rgPath) {
 		throw new Error("Could not find ripgrep binary")

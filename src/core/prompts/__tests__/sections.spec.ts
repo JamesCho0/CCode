@@ -1,59 +1,20 @@
 import { addCustomInstructions } from "../sections/custom-instructions"
-import { getCapabilitiesSection } from "../sections/capabilities"
 import { getRulesSection, getCommandChainOperator } from "../sections/rules"
-import { McpHub } from "../../../services/mcp/McpHub"
 import * as shellUtils from "../../../utils/shell"
 
 describe("addCustomInstructions", () => {
 	it("adds vscode language to custom instructions", async () => {
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/test/path",
-			"test-mode",
-			{ language: "fr" },
-		)
+		const result = await addCustomInstructions("global instructions", "/test/path", { language: "fr" })
 
 		expect(result).toContain("Language Preference:")
 		expect(result).toContain('You should always speak and think in the "Français" (fr) language')
 	})
 
 	it("works without vscode language", async () => {
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/test/path",
-			"test-mode",
-		)
+		const result = await addCustomInstructions("global instructions", "/test/path")
 
 		expect(result).not.toContain("Language Preference:")
 		expect(result).not.toContain("You should always speak and think in")
-	})
-})
-
-describe("getCapabilitiesSection", () => {
-	const cwd = "/test/path"
-
-	it("includes standard capabilities", () => {
-		const result = getCapabilitiesSection(cwd)
-
-		expect(result).toContain("CAPABILITIES")
-		expect(result).toContain("execute CLI commands")
-		expect(result).toContain("list files")
-		expect(result).toContain("read and write files")
-	})
-
-	it("includes MCP reference when mcpHub is provided", () => {
-		const mockMcpHub = {} as McpHub
-		const result = getCapabilitiesSection(cwd, mockMcpHub)
-
-		expect(result).toContain("MCP servers")
-	})
-
-	it("excludes MCP reference when mcpHub is undefined", () => {
-		const result = getCapabilitiesSection(cwd, undefined)
-
-		expect(result).not.toContain("MCP servers")
 	})
 })
 

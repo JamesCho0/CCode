@@ -33,7 +33,6 @@ export const commandIds = [
 	"historyButtonClicked",
 	"marketplaceButtonClicked",
 	"popoutButtonClicked",
-	"cloudButtonClicked",
 	"settingsButtonClicked",
 
 	"openInNewTab",
@@ -55,10 +54,7 @@ export type CommandId = (typeof commandIds)[number]
  * Language
  */
 
-export const languages = [
-	"en",
-	"zh-CN",
-] as const
+export const languages = ["en", "zh-CN"] as const
 
 export const languagesSchema = z.enum(languages)
 

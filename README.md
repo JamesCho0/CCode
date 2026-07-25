@@ -9,26 +9,6 @@
   <em>快速获取帮助 → <a href="https://discord.gg/roocode">加入 Discord</a> • 偏好异步？→ <a href="https://www.reddit.com/r/RooCode/">加入 r/RooCode</a></em>
 </p>
 
-# Roo Code
-
-> 你的 AI 驱动开发团队，就在你的编辑器里
-
-## v3.53.0 新增内容
-
-> ### Roo Code 插件不会消失。
->
-> 你可能已经看到[最近的公告](https://x.com/mattrubens/status/2046636598859559114)：Roo Code 已突破 300 万次安装，原团队正全力投入 Roomote。我们知道这个消息让许多人感到难受。这个插件对我们和你都意义重大，你的心声我们听到了。
->
-> 好消息是：**一支社区团队已挺身而出，继续推进 Roo Code**，我们正与他们协作进行正式交接，让你所依赖的插件继续得到维护和改进。
-
-**本次发布的新增内容：**
-
-- 通过 OpenAI Codex 提供商新增对 GPT-5.5 的支持。
-- 在 Vertex AI 上新增对 Claude Opus 4.7 的支持。
-- 在聊天中新增了上一存档点导航控件，让你可以更轻松地回退到此前的存档点。
-
----
-
 ## Roo Code 能为您做什么？
 
 - 从自然语言描述生成代码

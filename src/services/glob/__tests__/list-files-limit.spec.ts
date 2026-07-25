@@ -4,7 +4,7 @@ import { listFiles } from "../list-files"
 
 // Mock ripgrep
 vi.mock("../../ripgrep", () => ({
-	getBinPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
+	getRgPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
 }))
 
 // Mock vscode

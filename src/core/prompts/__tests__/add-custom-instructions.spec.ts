@@ -262,109 +262,88 @@ describe("addCustomInstructions", () => {
 	})
 
 	it("should prioritize mode-specific rules for code mode", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", defaultModeSlug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/code-mode-rules.snap")
 	})
 
 	it("should prioritize mode-specific rules for ask mode", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", modes[2].slug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/ask-mode-rules.snap")
 	})
 
 	it("should prioritize mode-specific rules for architect mode", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", modes[1].slug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/architect-mode-rules.snap")
 	})
 
 	it("should prioritize mode-specific rules for test engineer mode", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", "test")
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/test-engineer-mode-rules.snap",
 		)
 	})
 
 	it("should prioritize mode-specific rules for code reviewer mode", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", "review")
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/code-reviewer-mode-rules.snap",
 		)
 	})
 
 	it("should fall back to generic rules when mode-specific rules not found", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", defaultModeSlug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/generic-rules-fallback.snap")
 	})
 
 	it("should include preferred language when provided", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", defaultModeSlug, {
+		const instructions = await addCustomInstructions("", "/test/path", {
 			language: "es",
 		})
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/with-preferred-language.snap")
 	})
 
 	it("should include custom instructions when provided", async () => {
-		const instructions = await addCustomInstructions("Custom test instructions", "", "/test/path", defaultModeSlug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/with-custom-instructions.snap",
 		)
 	})
 
 	it("should combine all custom instructions", async () => {
-		const instructions = await addCustomInstructions(
-			"Custom test instructions",
-			"",
-			"/test/path",
-			defaultModeSlug,
-			{ language: "fr" },
-		)
+		const instructions = await addCustomInstructions("", "/test/path", { language: "fr" })
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/combined-custom-instructions.snap",
 		)
 	})
 
 	it("should handle undefined mode-specific instructions", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", defaultModeSlug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/undefined-mode-instructions.snap",
 		)
 	})
 
 	it("should trim mode-specific instructions", async () => {
-		const instructions = await addCustomInstructions(
-			"  Custom mode instructions  ",
-			"",
-			"/test/path",
-			defaultModeSlug,
-		)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/trimmed-mode-instructions.snap",
 		)
 	})
 
 	it("should handle empty mode-specific instructions", async () => {
-		const instructions = await addCustomInstructions("", "", "/test/path", defaultModeSlug)
+		const instructions = await addCustomInstructions("", "/test/path")
 		expect(instructions).toMatchFileSnapshot("./__snapshots__/add-custom-instructions/empty-mode-instructions.snap")
 	})
 
 	it("should combine global and mode-specific instructions", async () => {
-		const instructions = await addCustomInstructions(
-			"Mode-specific instructions",
-			"Global instructions",
-			"/test/path",
-			defaultModeSlug,
-		)
+		const instructions = await addCustomInstructions("Global instructions", "/test/path")
 		expect(instructions).toMatchFileSnapshot(
 			"./__snapshots__/add-custom-instructions/global-and-mode-instructions.snap",
 		)
 	})
 
 	it("should prioritize mode-specific instructions after global ones", async () => {
-		const instructions = await addCustomInstructions(
-			"Second instruction",
-			"First instruction",
-			"/test/path",
-			defaultModeSlug,
-		)
+		const instructions = await addCustomInstructions("First instruction", "/test/path")
 
 		const instructionParts = instructions.split("\n\n")
 		const globalIndex = instructionParts.findIndex((part) => part.includes("First instruction"))

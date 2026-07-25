@@ -11,7 +11,7 @@ vi.mock("vscode", () => ({
 }))
 
 vi.mock("../../ripgrep", () => ({
-	getBinPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
+	getRgPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
 }))
 
 vi.mock("../list-files", async () => {
@@ -32,7 +32,7 @@ describe("listFiles", () => {
 
 // Mock ripgrep to avoid filesystem dependencies
 vi.mock("../../ripgrep", () => ({
-	getBinPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
+	getRgPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
 }))
 
 // Mock vscode

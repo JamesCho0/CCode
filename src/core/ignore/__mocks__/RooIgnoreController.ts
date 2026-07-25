@@ -31,7 +31,7 @@ export class RooIgnoreController {
 		// No-op dispose
 	}
 
-	getInstructions(): string | undefined {
+	getInstructions(_language?: string): string | undefined {
 		// Default implementation: no instructions
 		return undefined
 	}

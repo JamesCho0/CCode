@@ -1,18 +1,11 @@
 import fs from "fs/promises"
 import path from "path"
-import * as os from "os"
 import { Dirent } from "fs"
-
-import { isLanguage } from "@roo-code/types"
-
 import type { SystemPromptSettings } from "../types"
-
-import { LANGUAGES } from "../../../shared/language"
 import {
 	getRooDirectoriesForCwd,
 	getAllRooDirectoriesForCwd,
 	getAgentsDirectoriesForCwd,
-	getGlobalRooDirectory,
 } from "../../../services/roo-config"
 
 /**
@@ -191,7 +184,7 @@ function formatDirectoryContent(files: Array<{ filename: string; content: string
 		.map((file) => {
 			// Compute relative path for display
 			const displayPath = path.relative(cwd, file.filename)
-			return `# Rules from ${displayPath}:\n${file.content}`
+			return `> Rules from ${displayPath.toPosix()}\n${file.content}`
 		})
 		.join("\n\n")
 }
@@ -223,16 +216,6 @@ export async function loadRuleFiles(cwd: string, enableSubfolderRules: boolean =
 	// If we found rules in .roo/rules/ directories, return them
 	if (rules.length > 0) {
 		return "\n# Rules from .roo directories:\n\n" + rules.join("\n\n")
-	}
-
-	// Fall back to existing behavior for legacy .roorules/.clinerules files
-	const ruleFiles = [".roorules", ".clinerules"]
-
-	for (const file of ruleFiles) {
-		const content = await safeReadFile(path.join(cwd, file))
-		if (content) {
-			return `\n# Rules from ${file}:\n${content}\n`
-		}
 	}
 
 	return ""
@@ -379,11 +362,42 @@ async function loadAllAgentRulesFiles(cwd: string, enableSubfolderRules: boolean
 	return agentRules.join("\n\n")
 }
 
-export async function addCustomInstructions(
-	modeCustomInstructions: string,
-	globalCustomInstructions: string,
+/**
+ * Load mode-specific rules from .roo/rules-{mode}/ directories or legacy files.
+ * Returns { content, source } where source describes where the rules came from.
+ */
+export async function loadModeSpecificRules(
 	cwd: string,
 	mode: string,
+	enableSubfolderRules: boolean = false,
+): Promise<{ content: string; source: string }> {
+	const modeRules: string[] = []
+	// Use recursive discovery only if enableSubfolderRules is true
+	const rooDirectories = enableSubfolderRules ? await getAllRooDirectoriesForCwd(cwd) : getRooDirectoriesForCwd(cwd)
+
+	// Check for .roo/rules-${mode}/ directories in order (global, project-local, and optionally subfolders)
+	for (const rooDir of rooDirectories) {
+		const modeRulesDir = path.join(rooDir, `rules-${mode}`)
+		if (await directoryExists(modeRulesDir)) {
+			const files = await readTextFilesFromDirectory(modeRulesDir)
+			if (files.length > 0) {
+				const content = formatDirectoryContent(files, cwd)
+				modeRules.push(content)
+			}
+		}
+	}
+
+	// If we found mode-specific rules in .roo/rules-${mode}/ directories, use them
+	if (modeRules.length > 0) {
+		return { content: "\n" + modeRules.join("\n\n"), source: `rules-${mode} directories` }
+	}
+
+	return { content: "", source: "" }
+}
+
+export async function addCustomInstructions(
+	globalCustomInstructions: string,
+	cwd: string,
 	options: {
 		language?: string
 		rooIgnoreInstructions?: string
@@ -395,70 +409,13 @@ export async function addCustomInstructions(
 	// Get the enableSubfolderRules setting (default: false)
 	const enableSubfolderRules = options.settings?.enableSubfolderRules ?? false
 
-	// Load mode-specific rules if mode is provided
-	let modeRuleContent = ""
-	let usedRuleFile = ""
-
-	if (mode) {
-		const modeRules: string[] = []
-		// Use recursive discovery only if enableSubfolderRules is true
-		const rooDirectories = enableSubfolderRules
-			? await getAllRooDirectoriesForCwd(cwd)
-			: getRooDirectoriesForCwd(cwd)
-
-		// Check for .roo/rules-${mode}/ directories in order (global, project-local, and optionally subfolders)
-		for (const rooDir of rooDirectories) {
-			const modeRulesDir = path.join(rooDir, `rules-${mode}`)
-			if (await directoryExists(modeRulesDir)) {
-				const files = await readTextFilesFromDirectory(modeRulesDir)
-				if (files.length > 0) {
-					const content = formatDirectoryContent(files, cwd)
-					modeRules.push(content)
-				}
-			}
-		}
-
-		// If we found mode-specific rules in .roo/rules-${mode}/ directories, use them
-		if (modeRules.length > 0) {
-			modeRuleContent = "\n" + modeRules.join("\n\n")
-			usedRuleFile = `rules-${mode} directories`
-		} else {
-			// Fall back to existing behavior for legacy files
-			const rooModeRuleFile = `.roorules-${mode}`
-			modeRuleContent = await safeReadFile(path.join(cwd, rooModeRuleFile))
-			if (modeRuleContent) {
-				usedRuleFile = rooModeRuleFile
-			} else {
-				const clineModeRuleFile = `.clinerules-${mode}`
-				modeRuleContent = await safeReadFile(path.join(cwd, clineModeRuleFile))
-				if (modeRuleContent) {
-					usedRuleFile = clineModeRuleFile
-				}
-			}
-		}
-	}
-
 	// Add global instructions first
 	if (typeof globalCustomInstructions === "string" && globalCustomInstructions.trim()) {
 		sections.push(`Global Instructions:\n${globalCustomInstructions.trim()}`)
 	}
 
-	// Add mode-specific instructions after
-	if (typeof modeCustomInstructions === "string" && modeCustomInstructions.trim()) {
-		sections.push(`Mode-specific Instructions:\n${modeCustomInstructions.trim()}`)
-	}
-
-	// Add rules - include both mode-specific and generic rules if they exist
+	// Add rules
 	const rules = []
-
-	// Add mode-specific rules first if they exist
-	if (modeRuleContent && modeRuleContent.trim()) {
-		if (usedRuleFile.includes(path.join(".roo", `rules-${mode}`))) {
-			rules.push(modeRuleContent.trim())
-		} else {
-			rules.push(`# Rules from ${usedRuleFile}:\n${modeRuleContent}`)
-		}
-	}
 
 	if (options.rooIgnoreInstructions) {
 		rules.push(options.rooIgnoreInstructions)
@@ -480,31 +437,24 @@ export async function addCustomInstructions(
 	}
 
 	if (rules.length > 0) {
-		sections.push(`Rules:\n\n${rules.join("\n\n")}`)
+		sections.push(`${rules.join("\n\n")}`)
 	}
 
-	const joinedSections = sections.join("\n\n")
+	if (sections.length === 0) {
+		return ""
+	}
 
-/*	return joinedSections
-		? `
-====
+	const isEn = options.language === "en"
+	const header = isEn ? "# USER'S CUSTOM INSTRUCTIONS" : "# 用户自定义规则"
+	const hint = isEn
+		? "> The following additional instructions are provided by the user, and should be followed to the best of your ability."
+		: "> 以下附加规则由用户提供，你应尽最大努力予以遵守。"
 
-USER'S CUSTOM INSTRUCTIONS
+	return `------
+${header}
+${hint}
 
-The following additional instructions are provided by the user, and should be followed to the best of your ability.
-
-${joinedSections}
-`
-		: ""*/
-	return joinedSections
-		? `
-====
-
-用户自定义规则（以下附加规则由用户提供，你应尽最大努力予以遵守）
-
-${joinedSections}
-`
-		: ""
+${sections.join("\n\n")}`
 }
 
 /**

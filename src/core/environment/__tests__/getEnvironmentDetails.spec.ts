@@ -154,11 +154,7 @@ describe("getEnvironmentDetails", () => {
 
 		expect(mockProvider.getState).toHaveBeenCalled()
 
-		expect(getFullModeDetails).toHaveBeenCalledWith("code", [], undefined, {
-			cwd: mockCwd,
-			globalCustomInstructions: "test instructions",
-			language: "en",
-		})
+		expect(getFullModeDetails).toHaveBeenCalledWith("code", [], undefined, "en")
 
 		expect(getApiMetrics).toHaveBeenCalledWith(mockCline.clineMessages)
 	})

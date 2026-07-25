@@ -504,7 +504,6 @@ describe("ClineProvider", () => {
 			version: "1.0.0",
 			clineMessages: [],
 			taskHistory: [],
-			shouldShowAnnouncement: false,
 			apiConfiguration: {
 				apiProvider: "openrouter",
 			},
@@ -533,7 +532,7 @@ describe("ClineProvider", () => {
 			experiments: experimentDefault,
 			maxOpenTabsContext: 20,
 			maxWorkspaceFiles: 200,
-			telemetrySetting: "unset",
+			telemetrySetting: "disabled",
 			showRooIgnoredFiles: false,
 			enableSubfolderRules: false,
 			renderContext: "sidebar",

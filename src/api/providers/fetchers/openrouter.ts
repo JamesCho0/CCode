@@ -107,6 +107,11 @@ export async function getOpenRouterModels(options?: ApiHandlerOptions): Promise<
 			console.error("OpenRouter models response is invalid", result.error.format())
 		}
 
+		if (!Array.isArray(data)) {
+			console.error("OpenRouter models response data is not an array", typeof data)
+			return models
+		}
+
 		for (const model of data) {
 			const { id, architecture, top_provider, supported_parameters = [] } = model
 
@@ -153,6 +158,11 @@ export async function getOpenRouterModelEndpoints(
 
 		if (!result.success) {
 			console.error("OpenRouter model endpoints response is invalid", result.error.format())
+		}
+
+		if (!data || typeof data !== "object" || !Array.isArray(data.endpoints)) {
+			console.error("OpenRouter model endpoints response data is invalid", typeof data)
+			return models
 		}
 
 		const { id, architecture, endpoints } = data

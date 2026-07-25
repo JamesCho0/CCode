@@ -82,12 +82,6 @@ vi.mock("@src/components/marketplace/MarketplaceView", () => ({
 	},
 }))
 
-vi.mock("@src/components/cloud/CloudView", () => ({
-	CloudView: function CloudView() {
-		return <div data-testid="cloud-view">Cloud View</div>
-	},
-}))
-
 const mockUseExtensionState = vi.fn()
 
 // Mock i18next and react-i18next
@@ -165,7 +159,6 @@ describe("App", () => {
 		mockUseExtensionState.mockReturnValue({
 			didHydrateState: true,
 			showWelcome: false,
-			shouldShowAnnouncement: false,
 			experiments: {},
 			language: "en",
 			telemetrySetting: "enabled",

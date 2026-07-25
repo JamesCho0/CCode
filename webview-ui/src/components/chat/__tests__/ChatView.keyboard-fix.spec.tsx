@@ -40,19 +40,11 @@ vi.mock("@src/components/modals/Announcement", () => ({
 	default: () => null,
 }))
 
-vi.mock("@src/components/welcome/RooCloudCTA", () => ({
-	default: () => null,
-}))
-
 vi.mock("@src/components/welcome/RooTips", () => ({
 	default: () => null,
 }))
 
 vi.mock("@src/components/welcome/RooHero", () => ({
-	default: () => null,
-}))
-
-vi.mock("../common/TelemetryBanner", () => ({
 	default: () => null,
 }))
 
@@ -100,7 +92,6 @@ const mockPostMessage = (state: any) => {
 				version: "1.0.0",
 				clineMessages: [],
 				taskHistory: [],
-				shouldShowAnnouncement: false,
 				allowedCommands: [],
 				alwaysAllowExecute: false,
 				cloudIsAuthenticated: false,
@@ -116,8 +107,6 @@ const mockPostMessage = (state: any) => {
 
 const defaultProps: ChatViewProps = {
 	isHidden: false,
-	showAnnouncement: false,
-	hideAnnouncement: () => {},
 }
 
 const queryClient = new QueryClient()

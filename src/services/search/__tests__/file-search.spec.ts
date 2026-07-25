@@ -21,9 +21,9 @@ vi.mock("vscode", () => ({
 	},
 }))
 
-// Mock getBinPath
+// Mock getRgPath
 vi.mock("../ripgrep", () => ({
-	getBinPath: vi.fn(async () => null), // Return null to skip actual ripgrep execution
+	getRgPath: vi.fn(async () => null), // Return null to skip actual ripgrep execution
 }))
 
 // Mock child_process

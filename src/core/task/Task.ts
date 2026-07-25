@@ -2712,7 +2712,10 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			let finalUserContent = [
 				...contentWithoutEnvDetails,
 				{ type: "text" as const, text: environmentDetails },
-				{ type: "text" as const, text: "请你始终用**中文**进行思考推理（reasoning）和回复，包括*思维链*部分。" },
+				{
+					type: "text" as const,
+					text: "请你始终用**中文**进行思考推理（reasoning）和回复，包括*思维链*部分。",
+				},
 			]
 			// Only add user message to conversation history if:
 			// 1. This is the first attempt (retryAttempt === 0), AND
@@ -2725,7 +2728,9 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				((currentItem.retryAttempt ?? 0) === 0 && !isEmptyUserContent) || currentItem.userMessageWasRemoved
 			if (shouldAddUserMessage) {
 				// 打印用户消息内容， <user_message>...</user_message>
-				this.providerRef.deref()?.log(`**************** [Task#${this.taskId}.${this.instanceId}] @ ${Date.now()} ****************`)
+				this.providerRef
+					.deref()
+					?.log(`**************** [Task#${this.taskId}.${this.instanceId}] @ ${Date.now()} ****************`)
 				this.providerRef.deref()?.log(`User Message ======>`)
 				/*this.providerRef.deref()?.log(`${JSON.stringify(finalUserContent, null, 2)}`)*/
 				await this.addToApiConversationHistory({ role: "user", content: finalUserContent })
@@ -2932,16 +2937,22 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 								outputTokens += chunk.outputTokens
 								cacheWriteTokens += chunk.cacheWriteTokens ?? 0
 								cacheReadTokens += chunk.cacheReadTokens ?? 0
-								totalTokens = chunk.inputTokens + chunk.outputTokens + (chunk.cacheWriteTokens ?? 0) + (chunk.cacheReadTokens ?? 0)
+								totalTokens =
+									chunk.inputTokens +
+									chunk.outputTokens +
+									(chunk.cacheWriteTokens ?? 0) +
+									(chunk.cacheReadTokens ?? 0)
 								totalCost = chunk.totalCost
 								// Record completed request for TPM/QPM rate limiting.
 								// Only record after the full request-response cycle completes,
 								// so that incomplete requests are not counted.
 								Task.recordRequestTimestamp()
 								Task.recordTokenUsage(totalTokens)
-								this.providerRef.deref()?.log(
-									`[TPM/QPM] Record usage: ts=${Date.now()}, inputTokens=${chunk.inputTokens}, cacheTokens=${(chunk.cacheWriteTokens ?? 0) + (chunk.cacheReadTokens ?? 0)}, outputTokens=${chunk.outputTokens}, totalTokens=${totalTokens}, requestCount=${Task.requestTimestamps.length}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
-								)
+								this.providerRef
+									.deref()
+									?.log(
+										`[TPM/QPM] Record usage: ts=${Date.now()}, inputTokens=${chunk.inputTokens}, cacheTokens=${(chunk.cacheWriteTokens ?? 0) + (chunk.cacheReadTokens ?? 0)}, outputTokens=${chunk.outputTokens}, totalTokens=${totalTokens}, requestCount=${Task.requestTimestamps.length}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
+									)
 								break
 							case "grounding":
 								// Handle grounding sources separately from regular content
@@ -3685,6 +3696,13 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 						// Only show error and count toward mistake limit after 2 consecutive failures
 						if (this.consecutiveNoToolUseCount >= 2) {
+							// 记录模型实际输出的内容，用于分析"模型响应不完整"的原因
+							this.providerRef.deref()?.log(`\n[模型响应不完整 - 未使用工具] 模型实际输出文本 ======>`)
+							this.providerRef.deref()?.log(`${assistantMessage || "(空)"}`)
+							this.providerRef
+								.deref()
+								?.log(`\n[模型响应不完整 - 未使用工具] assistantMessageContent ======>`)
+							this.providerRef.deref()?.log(`${JSON.stringify(this.assistantMessageContent, null, 2)}`)
 							await this.say("error", "MODEL_NO_TOOLS_USED")
 							// Only count toward mistake limit after second consecutive failure
 							this.consecutiveMistakeCount++
@@ -3724,6 +3742,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 					// Only show error and count toward mistake limit after 2 consecutive failures
 					// This provides a "grace retry" - first failure retries silently
 					if (this.consecutiveNoAssistantMessagesCount >= 2) {
+						// 记录模型实际输出的内容，用于分析"模型响应不完整"的原因
+						this.providerRef.deref()?.log(`\n[模型响应不完整 - 无助手消息] 模型实际输出文本 ======>`)
+						this.providerRef.deref()?.log(`${assistantMessage || "(空)"}`)
+						this.providerRef.deref()?.log(`\n[模型响应不完整 - 无助手消息] assistantMessageContent ======>`)
+						this.providerRef.deref()?.log(`${JSON.stringify(this.assistantMessageContent, null, 2)}`)
 						await this.say("error", "MODEL_NO_ASSISTANT_MESSAGES")
 					}
 
@@ -3850,8 +3873,6 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			})
 		}
 
-		const rooIgnoreInstructions = this.rooIgnoreController?.getInstructions()
-
 		const state = await this.providerRef.deref()?.getState()
 
 		const {
@@ -3864,6 +3885,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			apiConfiguration,
 			enableSubfolderRules,
 		} = state ?? {}
+
+		const rooIgnoreInstructions = this.rooIgnoreController?.getInstructions(language)
 
 		return await (async () => {
 			const provider = this.providerRef.deref()
@@ -4117,9 +4140,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// Calculate how long to wait until the oldest request exits the window
 			const oldestInWindow = Task.requestTimestamps[0]
 			const waitMs = Math.max(0, oldestInWindow + winTime - now)
-			this.providerRef.deref()?.log(
-				`[TPM/QPM] QPM check: qpm=${qpm}, requestCount=${Task.requestTimestamps.length}, oldestTs=${oldestInWindow}, now=${now}, waitMs=${waitMs}`,
-			)
+			this.providerRef
+				.deref()
+				?.log(
+					`[TPM/QPM] QPM check: qpm=${qpm}, requestCount=${Task.requestTimestamps.length}, oldestTs=${oldestInWindow}, now=${now}, waitMs=${waitMs}`,
+				)
 			if (waitMs > 0) {
 				// Try proactive failover before waiting for QPM limit.
 				const failoverResult = await this.tryFailoverOnRateLimit("qpm")
@@ -4138,9 +4163,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 			// Clean up again after waiting
 			const afterQpmWait = Date.now()
 			Task.cleanupSlidingWindow(afterQpmWait)
-			this.providerRef.deref()?.log(
-				`[TPM/QPM] QPM wait done: afterWaitTs=${afterQpmWait}, requestCount=${Task.requestTimestamps.length}`,
-			)
+			this.providerRef
+				.deref()
+				?.log(
+					`[TPM/QPM] QPM wait done: afterWaitTs=${afterQpmWait}, requestCount=${Task.requestTimestamps.length}`,
+				)
 		}
 
 		// Check TPM: how many tokens used in the last 60 seconds
@@ -4176,9 +4203,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				const entryToWaitFor = Task.tokenUsageHistory[cutoffIndex]
 				const waitMs = Math.max(0, entryToWaitFor.timestamp + winTime - Date.now())
 
-				this.providerRef.deref()?.log(
-					`[TPM/QPM] TPM limit reached: cutoffIndex=${cutoffIndex}, cutoffTs=${entryToWaitFor.timestamp}, cumulativeTokens=${cumulativeTokens}, waitMs=${waitMs}`,
-				)
+				this.providerRef
+					.deref()
+					?.log(
+						`[TPM/QPM] TPM limit reached: cutoffIndex=${cutoffIndex}, cutoffTs=${entryToWaitFor.timestamp}, cumulativeTokens=${cumulativeTokens}, waitMs=${waitMs}`,
+					)
 
 				if (waitMs > 0) {
 					// Try proactive failover before waiting for TPM limit.
@@ -4198,9 +4227,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				// Clean up again after waiting
 				const afterTpmWait = Date.now()
 				Task.cleanupSlidingWindow(afterTpmWait)
-				this.providerRef.deref()?.log(
-					`[TPM/QPM] TPM wait done: afterWaitTs=${afterTpmWait}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
-				)
+				this.providerRef
+					.deref()
+					?.log(
+						`[TPM/QPM] TPM wait done: afterWaitTs=${afterTpmWait}, tokensInWindow=${Task.tokenUsageHistory.reduce((s, e) => s + e.tokens, 0)}`,
+					)
 			}
 		}
 
@@ -4536,8 +4567,8 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		this.skipPrevResponseIdOnce = false
 
 		// 打印发送给 API 的完整消息内容
-		this.providerRef.deref()?.log(`\nSystem Prompt ======>`)
-		/*this.providerRef.deref()?.log(`${systemPrompt}`)
+		/*this.providerRef.deref()?.log(`\nSystem Prompt ======>`)
+		this.providerRef.deref()?.log(`${systemPrompt}`)
 		this.providerRef.deref()?.log(`\nConversation History ======>`)
 		this.providerRef.deref()?.log(`${JSON.stringify(cleanConversationHistory, null, 2)}`)
 		this.providerRef.deref()?.log(`\nMeta Data ======>`)
@@ -4803,9 +4834,7 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 				const errorStatus = error?.status
 				if (errorStatus === 429) {
 					shouldFailover = true
-					console.log(
-						`[Task#${this.taskId}] Failover triggered by rate limit (429) response`,
-					)
+					console.log(`[Task#${this.taskId}] Failover triggered by rate limit (429) response`)
 				}
 			}
 
@@ -4830,15 +4859,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 
 		// Find the next profile in the ordered list.
 		if (!listApiConfigMeta || listApiConfigMeta.length <= 1) {
-			console.log(
-				`[Task#${this.taskId}] Failover skipped: only one profile available`,
-			)
+			console.log(`[Task#${this.taskId}] Failover skipped: only one profile available`)
 			return false
 		}
 
-		const currentIndex = listApiConfigMeta.findIndex(
-			(p: any) => p.name === currentApiConfigName,
-		)
+		const currentIndex = listApiConfigMeta.findIndex((p: any) => p.name === currentApiConfigName)
 		if (currentIndex === -1) {
 			return false
 		}
@@ -4848,15 +4873,11 @@ export class Task extends EventEmitter<TaskEvents> implements TaskLike {
 		const nextProfile = listApiConfigMeta[nextIndex]
 
 		if (!nextProfile || nextProfile.name === currentApiConfigName) {
-			console.log(
-				`[Task#${this.taskId}] Failover skipped: no different profile to switch to`,
-			)
+			console.log(`[Task#${this.taskId}] Failover skipped: no different profile to switch to`)
 			return false
 		}
 
-		console.log(
-			`[Task#${this.taskId}] Failing over from "${currentApiConfigName}" to "${nextProfile.name}"`,
-		)
+		console.log(`[Task#${this.taskId}] Failing over from "${currentApiConfigName}" to "${nextProfile.name}"`)
 
 		// Activate the next profile.
 		const provider = this.providerRef.deref()

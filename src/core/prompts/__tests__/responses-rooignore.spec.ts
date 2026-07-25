@@ -211,14 +211,14 @@ describe("RooIgnore Response Formatting", () => {
 
 	describe("getInstructions", () => {
 		/**
-		 * Tests the instructions format
+		 * Tests the instructions format (English, default when no language specified)
 		 */
-		it("should format .rooignore instructions for the LLM", async () => {
+		it("should format .rooignore instructions for the LLM in English by default", async () => {
 			// Create controller
 			const controller = new RooIgnoreController(TEST_CWD)
 			await controller.initialize()
 
-			// Get instructions
+			// Get instructions (no language → defaults to English)
 			const instructions = controller.getInstructions()
 
 			// Verify format and content
@@ -229,9 +229,25 @@ describe("RooIgnore Response Formatting", () => {
 			expect(instructions).toContain("secrets/**")
 			expect(instructions).toContain("*.log")
 
-			// Should explain what the lock symbol means
+			// Should explain what the lock symbol means (English)
 			expect(instructions).toContain("you'll notice a")
 			expect(instructions).toContain("next to files that are blocked")
+		})
+
+		/**
+		 * Tests Chinese instructions format
+		 */
+		it("should format .rooignore instructions in Chinese when language is zh-CN", async () => {
+			const controller = new RooIgnoreController(TEST_CWD)
+			await controller.initialize()
+
+			const instructions = controller.getInstructions("zh-CN")
+
+			expect(instructions).toContain("# .rooignore")
+			expect(instructions).toContain(LOCK_TEXT_SYMBOL)
+			expect(instructions).toContain("node_modules")
+			expect(instructions).toContain("根目录下的 .rooignore 文件")
+			expect(instructions).toContain("被阻止的文件")
 		})
 
 		/**

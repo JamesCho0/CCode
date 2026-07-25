@@ -5,13 +5,8 @@ import type { ModeConfig, PromptComponent } from "@roo-code/types"
 // Mock setup must come before imports
 vi.mock("vscode")
 
-vi.mock("../../core/prompts/sections/custom-instructions", () => ({
-	addCustomInstructions: vi.fn().mockResolvedValue("Combined instructions"),
-}))
-
 import { FileRestrictionError, getFullModeDetails, modes, getModeSelection } from "../modes"
 import { isToolAllowedForMode } from "../../core/tools/validateToolUse"
-import { addCustomInstructions } from "../../core/prompts/sections/custom-instructions"
 
 describe("isToolAllowedForMode", () => {
 	const customModes: ModeConfig[] = [
@@ -609,32 +604,27 @@ describe("FileRestrictionError", () => {
 			const debugMode = modes.find((mode) => mode.slug === "debug")
 			expect(debugMode).toBeDefined()
 			expect(debugMode).toMatchObject({
-					slug: "debug",
-					name: "🐛 Debug",
-					roleDefinition:
-						"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
-					groups: ["read", "edit", "command", "mcp"],
-				})
-				expect(debugMode?.customInstructions).toContain(
-					"Reflect on 3-5 different possible sources of the problem, distill those down to 1-2 most likely sources, and then add logs to validate your assumptions. Explicitly ask the user to confirm the diagnosis before fixing the problem.",
-				)
+				slug: "debug",
+				name: "🐛 Debug",
+				roleDefinition:
+					"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
+				groups: ["read", "edit", "command", "mcp"],
+			})
+			expect(debugMode?.customInstructions).toContain(
+				"Reflect on 3-5 different possible sources of the problem, distill those down to 1-2 most likely sources, and then add logs to validate your assumptions. Explicitly ask the user to confirm the diagnosis before fixing the problem.",
+			)
 		})
 	})
 
 	describe("getFullModeDetails", () => {
-		beforeEach(() => {
-			vi.clearAllMocks()
-			vi.mocked(addCustomInstructions).mockResolvedValue("Combined instructions")
-		})
-
 		it("returns base mode when no overrides exist", async () => {
 			const result = await getFullModeDetails("debug")
 			expect(result).toMatchObject({
-					slug: "debug",
-					name: "🐛 Debug",
-					roleDefinition:
-						"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
-				})
+				slug: "debug",
+				name: "🐛 Debug",
+				roleDefinition:
+					"You are an expert software debugger specializing in systematic problem diagnosis and resolution.",
+			})
 		})
 
 		it("applies custom mode overrides", async () => {
@@ -669,22 +659,12 @@ describe("FileRestrictionError", () => {
 			expect(result.customInstructions).toBe("Overridden instructions")
 		})
 
-		it("combines custom instructions when cwd provided", async () => {
-			const options = {
-				cwd: "/test/path",
-				globalCustomInstructions: "Global instructions",
-				language: "en",
-			}
-
-			await getFullModeDetails("debug", undefined, undefined, options)
-
-			expect(addCustomInstructions).toHaveBeenCalledWith(
-				expect.any(String),
-				"Global instructions",
-				"/test/path",
-				"debug",
-				{ language: "en" },
-			)
+		it("uses language-aware defaults when language is provided", async () => {
+			const result = await getFullModeDetails("debug", undefined, undefined, "zh-CN")
+			expect(result).toMatchObject({
+				slug: "debug",
+				name: "🐛 Debug",
+			})
 		})
 
 		it("falls back to first mode for non-existent mode", async () => {

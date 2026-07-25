@@ -201,13 +201,20 @@ export class RooIgnoreController {
 
 	/**
 	 * Get formatted instructions about the .rooignore file for the LLM
+	 * @param language - Language code (e.g., "zh-CN" for Chinese, "en" for English)
 	 * @returns Formatted instructions or undefined if .rooignore doesn't exist
 	 */
-	getInstructions(): string | undefined {
+	getInstructions(language?: string): string | undefined {
 		if (!this.rooIgnoreContent) {
 			return undefined
 		}
 
-		return `# .rooignore\n\n(The following is provided by a root-level .rooignore file where the user has specified files and directories that should not be accessed. When using list_files, you'll notice a ${LOCK_TEXT_SYMBOL} next to files that are blocked. Attempting to access the file's contents e.g. through read_file will result in an error.)\n\n${this.rooIgnoreContent}\n.rooignore`
+		const isZh = language?.startsWith("zh")
+
+		const description = isZh
+			? `（以下内容由根目录下的 \`.rooignore\` 文件提供，用户在其中指定了不应被访问的文件和目录。使用 \`list_files\` 时，你会注意到被阻止的文件旁边有一个 ${LOCK_TEXT_SYMBOL} 标记。尝试通过 \`read_file\` 等方式访问这些文件的内容将导致错误。）`
+			: `(The following is provided by a root-level .rooignore file where the user has specified files and directories that should not be accessed. When using list_files, you'll notice a ${LOCK_TEXT_SYMBOL} next to files that are blocked. Attempting to access the file's contents e.g. through read_file will result in an error.)`
+
+		return `# .rooignore\n\n${description}\n\n${this.rooIgnoreContent}\n.rooignore`
 	}
 }

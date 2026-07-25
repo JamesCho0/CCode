@@ -8,6 +8,7 @@ import { Task } from "../task/Task"
 
 import { getWorkspacePath } from "../../utils/path"
 import { checkGitInstalled } from "../../utils/git"
+import { getStorageBasePath } from "../../utils/storage"
 import { t } from "../../i18n"
 
 import { getApiMetrics } from "../../shared/getApiMetrics"
@@ -68,10 +69,14 @@ export async function getCheckpointService(task: Task, { interval = 250 }: { int
 			return undefined
 		}
 
+		// Respect user-configured customStoragePath so checkpoints are stored
+		// alongside task data rather than always in the default globalStorage dir.
+		const shadowDir = await getStorageBasePath(globalStorageDir)
+
 		const options: CheckpointServiceOptions = {
 			taskId: task.taskId,
 			workspaceDir,
-			shadowDir: globalStorageDir,
+			shadowDir,
 			log,
 		}
 

@@ -4,7 +4,7 @@ import * as os from "os"
 
 // Mock ripgrep to avoid filesystem dependencies
 vi.mock("../../ripgrep", () => ({
-	getBinPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
+	getRgPath: vi.fn().mockResolvedValue("/mock/path/to/rg"),
 }))
 
 // Mock vscode

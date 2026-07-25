@@ -16,7 +16,7 @@ export type CheckpointDiff = {
 export interface CheckpointServiceOptions {
 	taskId: string
 	workspaceDir: string
-	shadowDir: string // globalStorageUri.fsPath
+	shadowDir: string // Resolved storage base path (respects customStoragePath config)
 
 	log?: (message: string) => void
 }

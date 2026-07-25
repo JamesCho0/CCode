@@ -5,7 +5,7 @@ import * as childProcess from "child_process"
 import * as vscode from "vscode"
 import ignore from "ignore"
 import { arePathsEqual } from "../../utils/path"
-import { getBinPath } from "../../services/ripgrep"
+import { getRgPath } from "../../services/ripgrep"
 import { DIRS_TO_IGNORE } from "./constants"
 
 /**
@@ -185,7 +185,7 @@ async function handleSpecialDirectories(dirPath: string): Promise<[string[], boo
  */
 async function getRipgrepPath(): Promise<string> {
 	const vscodeAppRoot = vscode.env.appRoot
-	const rgPath = await getBinPath(vscodeAppRoot)
+	const rgPath = await getRgPath(vscodeAppRoot)
 
 	if (!rgPath) {
 		throw new Error("Could not find ripgrep binary")

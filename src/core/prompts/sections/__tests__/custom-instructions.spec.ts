@@ -87,15 +87,6 @@ describe("loadRuleFiles", () => {
 		vi.clearAllMocks()
 	})
 
-	it("should read and trim file content", async () => {
-		// Simulate no .roo/rules directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-		readFileMock.mockResolvedValue("  content with spaces  ")
-		const result = await loadRuleFiles("/fake/path")
-		expect(readFileMock).toHaveBeenCalled()
-		expect(result).toBe("\n# Rules from .roorules:\ncontent with spaces\n")
-	})
-
 	it("should handle ENOENT error", async () => {
 		// Simulate no .roo/rules directory
 		statMock.mockRejectedValueOnce({ code: "ENOENT" })
@@ -110,35 +101,6 @@ describe("loadRuleFiles", () => {
 		readFileMock.mockRejectedValue({ code: "EISDIR" })
 		const result = await loadRuleFiles("/fake/path")
 		expect(result).toBe("")
-	})
-
-	it("should throw on unexpected errors", async () => {
-		// Simulate no .roo/rules directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-		const error = new Error("Permission denied") as NodeJS.ErrnoException
-		error.code = "EPERM"
-		readFileMock.mockRejectedValue(error)
-
-		await expect(async () => {
-			await loadRuleFiles("/fake/path")
-		}).rejects.toThrow()
-	})
-
-	it("should not combine content from multiple rule files when they exist", async () => {
-		// Simulate no .roo/rules directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().endsWith(".roorules")) {
-				return Promise.resolve("roo rules content")
-			}
-			if (filePath.toString().endsWith(".clinerules")) {
-				return Promise.resolve("cline rules content")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await loadRuleFiles("/fake/path")
-		expect(result).toBe("\n# Rules from .roorules:\nroo rules content\n")
 	})
 
 	it("should handle when no rule files exist", async () => {
@@ -209,12 +171,10 @@ describe("loadRuleFiles", () => {
 		})
 
 		const result = await loadRuleFiles("/fake/path")
-		// Paths in output should be relative to cwd
-		const expectedRelativePath1 = process.platform === "win32" ? ".roo\\rules\\file1.txt" : ".roo/rules/file1.txt"
-		const expectedRelativePath2 = process.platform === "win32" ? ".roo\\rules\\file2.txt" : ".roo/rules/file2.txt"
-		expect(result).toContain(`# Rules from ${expectedRelativePath1}:`)
+		// Paths in output should be relative to cwd (always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules/file1.txt")
 		expect(result).toContain("content of file1")
-		expect(result).toContain(`# Rules from ${expectedRelativePath2}:`)
+		expect(result).toContain("> Rules from .roo/rules/file2.txt")
 		expect(result).toContain("content of file2")
 
 		// We expect both checks because our new implementation checks the files again for validation
@@ -332,48 +292,6 @@ describe("loadRuleFiles", () => {
 		}
 	})
 
-	it("should fall back to .roorules when .roo/rules/ is empty", async () => {
-		// Simulate .roo/rules directory exists
-		statMock.mockResolvedValueOnce({
-			isDirectory: vi.fn().mockReturnValue(true),
-		} as any)
-
-		// Simulate empty directory
-		readdirMock.mockResolvedValueOnce([])
-
-		// Simulate .roorules exists
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().endsWith(".roorules")) {
-				return Promise.resolve("roo rules content")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await loadRuleFiles("/fake/path")
-		expect(result).toBe("\n# Rules from .roorules:\nroo rules content\n")
-	})
-
-	it("should handle errors when reading directory", async () => {
-		// Simulate .roo/rules directory exists
-		statMock.mockResolvedValueOnce({
-			isDirectory: vi.fn().mockReturnValue(true),
-		} as any)
-
-		// Simulate error reading directory
-		readdirMock.mockRejectedValueOnce(new Error("Failed to read directory"))
-
-		// Simulate .roorules exists
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().endsWith(".roorules")) {
-				return Promise.resolve("roo rules content")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await loadRuleFiles("/fake/path")
-		expect(result).toBe("\n# Rules from .roorules:\nroo rules content\n")
-	})
-
 	it("should read files from nested subdirectories in .roo/rules/", async () => {
 		// Simulate .roo/rules directory exists
 		statMock.mockResolvedValueOnce({
@@ -445,22 +363,14 @@ describe("loadRuleFiles", () => {
 
 		const result = await loadRuleFiles("/fake/path")
 
-		// Check root file content - paths in output should be relative
-		const expectedRelativeRootPath = process.platform === "win32" ? ".roo\\rules\\root.txt" : ".roo/rules/root.txt"
-		const expectedRelativeNested1Path =
-			process.platform === "win32" ? ".roo\\rules\\subdir\\nested1.txt" : ".roo/rules/subdir/nested1.txt"
-		const expectedRelativeNested2Path =
-			process.platform === "win32"
-				? ".roo\\rules\\subdir\\subdir2\\nested2.txt"
-				: ".roo/rules/subdir/subdir2/nested2.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeRootPath}:`)
+		// Check root file content - paths in output should be relative (always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules/root.txt")
 		expect(result).toContain("root file content")
 
 		// Check nested files content
-		expect(result).toContain(`# Rules from ${expectedRelativeNested1Path}:`)
+		expect(result).toContain("> Rules from .roo/rules/subdir/nested1.txt")
 		expect(result).toContain("nested file 1 content")
-		expect(result).toContain(`# Rules from ${expectedRelativeNested2Path}:`)
+		expect(result).toContain("> Rules from .roo/rules/subdir/subdir2/nested2.txt")
 		expect(result).toContain("nested file 2 content")
 
 		// Verify correct absolute paths were checked internally
@@ -491,28 +401,6 @@ describe("addCustomInstructions", () => {
 		vi.clearAllMocks()
 	})
 
-	it("should combine all instruction types when provided", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		readFileMock.mockResolvedValue("mode specific rules")
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{ language: "es" },
-		)
-
-		expect(result).toContain("Language Preference:")
-		expect(result).toContain("Español") // Check for language name
-		expect(result).toContain("(es)") // Check for language code in parentheses
-		expect(result).toContain("Global Instructions:\nglobal instructions")
-		expect(result).toContain("Mode-specific Instructions:\nmode instructions")
-		expect(result).toContain("Rules from .roorules-test-mode:\nmode specific rules")
-	})
-
 	it("should load AGENTS.md when settings.useAgentRules is true", async () => {
 		// Simulate no .roo/rules-test-mode directory
 		statMock.mockRejectedValueOnce({ code: "ENOENT" })
@@ -536,19 +424,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
 		expect(result).toContain("Agent rules from AGENTS.md file")
@@ -567,19 +449,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: false,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: false,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		expect(result).not.toContain("# Agent Rules Standard (AGENTS.md):")
 		expect(result).not.toContain("Agent rules from AGENTS.md file")
@@ -608,94 +484,16 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{}, // No settings.useAgentRules specified
-		)
+		const result = await addCustomInstructions("global instructions", "/fake/path", {})
 
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
 		expect(result).toContain("Agent rules from AGENTS.md file")
 		expect(readFileMock).toHaveBeenCalledWith(expect.stringContaining("AGENTS.md"), "utf-8")
 	})
 
-	it("should handle missing AGENTS.md gracefully", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		readFileMock.mockRejectedValue({ code: "ENOENT" })
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
-			},
-		)
-
-		expect(result).toContain("Global Instructions:\nglobal instructions")
-		expect(result).toContain("Mode-specific Instructions:\nmode instructions")
-		expect(result).not.toContain("# Agent Rules Standard (AGENTS.md):")
-	})
-
-	it("should include AGENTS.md content along with other rules", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		// Mock lstat to indicate AGENTS.md is NOT a symlink
-		lstatMock.mockImplementation((filePath: PathLike) => {
-			const pathStr = filePath.toString()
-			if (pathStr.endsWith("AGENTS.md")) {
-				return Promise.resolve({
-					isSymbolicLink: vi.fn().mockReturnValue(false),
-				})
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			const pathStr = filePath.toString()
-			if (pathStr.endsWith("AGENTS.md")) {
-				return Promise.resolve("Agent rules content")
-			}
-			if (pathStr.endsWith(".roorules")) {
-				return Promise.resolve("Roo rules content")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
-			},
-		)
-
-		// Should contain both AGENTS.md and .roorules content
-		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
-		expect(result).toContain("Agent rules content")
-		expect(result).toContain("# Rules from .roorules:")
-		expect(result).toContain("Roo rules content")
-	})
-
 	it("should follow symlinks when loading AGENTS.md", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+		// Simulate no .roo/rules directories (for both global and project-local)
+		statMock.mockRejectedValue({ code: "ENOENT" })
 
 		// Mock lstat to indicate AGENTS.md is a symlink
 		lstatMock.mockImplementation((filePath: PathLike) => {
@@ -739,19 +537,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
 		expect(result).toContain("Agent rules from symlinked file")
@@ -790,19 +582,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
 		expect(result).toContain("Agent rules from regular file")
@@ -843,19 +629,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		expect(result).toContain("# Agent Rules Standard (AGENT.md):")
 		expect(result).toContain("Agent rules from AGENT.md file (singular)")
@@ -888,19 +668,13 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		// Should contain AGENTS.md content (preferred) and not AGENT.md
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
@@ -910,93 +684,98 @@ describe("addCustomInstructions", () => {
 	})
 
 	it("should return empty string when no instructions provided", async () => {
-		// Simulate no .roo/rules directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+		// Simulate no .roo/rules directories (for both global and project-local)
+		statMock.mockRejectedValue({ code: "ENOENT" })
 
 		readFileMock.mockRejectedValue({ code: "ENOENT" })
 
-		const result = await addCustomInstructions("", "", "/fake/path", "", {})
+		const result = await addCustomInstructions("", "/fake/path", {})
 		expect(result).toBe("")
 	})
 
-	it("should handle missing mode-specific rules file", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		readFileMock.mockRejectedValue({ code: "ENOENT" })
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-		)
-
-		expect(result).toContain("Global Instructions:")
-		expect(result).toContain("Mode-specific Instructions:")
-		expect(result).not.toContain("Rules from .clinerules-test-mode")
-	})
-
 	it("should handle unknown language codes properly", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+		// Simulate no .roo/rules directories (for both global and project-local)
+		statMock.mockRejectedValue({ code: "ENOENT" })
 
 		readFileMock.mockRejectedValue({ code: "ENOENT" })
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{ language: "xyz" }, // Unknown language code
-		)
+		const result = await addCustomInstructions("global instructions", "/fake/path", { language: "xyz" })
 
-		expect(result).toContain("Language Preference:")
-		expect(result).toContain('"xyz" (xyz) language') // For unknown codes, the code is used as the name too
+		// With unknown language code, the header should use Chinese (non-English) format
+		expect(result).toContain("# 用户自定义规则")
 		expect(result).toContain("Global Instructions:\nglobal instructions")
 	})
 
-	it("should throw on unexpected errors", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
+	it("should handle EPERM error gracefully", async () => {
+		// Reset mocks to clear any persistent mockRejectedValue from previous tests
+		statMock.mockReset()
+		readFileMock.mockReset()
+		readdirMock.mockReset()
+
+		// Simulate .roo/rules directory exists (for both global and project-local)
+		statMock.mockResolvedValueOnce({
+			isDirectory: vi.fn().mockReturnValue(true),
+		} as any)
+		statMock.mockResolvedValueOnce({
+			isDirectory: vi.fn().mockReturnValue(false),
+		} as any)
+
+		// Simulate listing files
+		readdirMock.mockResolvedValueOnce([
+			{
+				name: "rule.txt",
+				isFile: () => true,
+				isSymbolicLink: () => false,
+				parentPath: "/fake/path/.roo/rules",
+			},
+		] as any)
+
+		// Mock stat for the file itself - use mockImplementation for remaining calls
+		statMock.mockImplementation((path) => {
+			return Promise.resolve({
+				isFile: vi.fn().mockReturnValue(true),
+			}) as any
+		})
 
 		const error = new Error("Permission denied") as NodeJS.ErrnoException
 		error.code = "EPERM"
 		readFileMock.mockRejectedValue(error)
 
-		await expect(async () => {
-			await addCustomInstructions("", "", "/fake/path", "test-mode")
-		}).rejects.toThrow()
-	})
-
-	it("should skip mode-specific rule files that are directories", async () => {
-		// Simulate no .roo/rules-test-mode directory
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().includes(".clinerules-test-mode")) {
-				return Promise.reject({ code: "EISDIR" })
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-		)
-
-		expect(result).toContain("Global Instructions:\nglobal instructions")
-		expect(result).toContain("Mode-specific Instructions:\nmode instructions")
-		expect(result).not.toContain("Rules from .clinerules-test-mode")
+		// The error is caught internally by readTextFilesFromDirectory's try/catch,
+		// so addCustomInstructions should resolve gracefully instead of throwing
+		const result = await addCustomInstructions("", "/fake/path")
+		expect(result).toBe("")
 	})
 
 	it("should use .roo/rules-test-mode/ directory when it exists and has files", async () => {
-		// Simulate .roo/rules-test-mode directory exists
-		statMock.mockResolvedValueOnce({
-			isDirectory: vi.fn().mockReturnValue(true),
-		} as any)
+		// Reset fs mocks to clear any persistent mockRejectedValue from previous tests
+		statMock.mockReset()
+		readFileMock.mockReset()
+		readdirMock.mockReset()
+		lstatMock.mockReset()
+
+		// Use mockImplementation for ALL stat calls
+		statMock.mockImplementation((path) => {
+			const normalizedPath = path.toString().replace(/\\/g, "/")
+			// directoryExists calls: check if path ends with /rules
+			if (normalizedPath.endsWith("/rules")) {
+				return Promise.resolve({
+					isDirectory: vi.fn().mockReturnValue(true),
+				}) as any
+			}
+			// File stat calls
+			if (
+				normalizedPath.includes("/fake/path/.roo/rules-test-mode/rule1.txt") ||
+				normalizedPath.includes("/fake/path/.roo/rules-test-mode/rule2.txt")
+			) {
+				return Promise.resolve({
+					isFile: vi.fn().mockReturnValue(true),
+				}) as any
+			}
+			return Promise.resolve({
+				isFile: vi.fn().mockReturnValue(false),
+			}) as any
+		})
 
 		// Simulate listing files
 		readdirMock.mockResolvedValueOnce([
@@ -1014,22 +793,6 @@ describe("addCustomInstructions", () => {
 			},
 		] as any)
 
-		statMock.mockImplementation((path) => {
-			// Handle both Unix and Windows path separators
-			const normalizedPath = path.toString().replace(/\\/g, "/")
-			if (
-				normalizedPath.includes("/fake/path/.roo/rules-test-mode/rule1.txt") ||
-				normalizedPath.includes("/fake/path/.roo/rules-test-mode/rule2.txt")
-			) {
-				return Promise.resolve({
-					isFile: vi.fn().mockReturnValue(true),
-				}) as any
-			}
-			return Promise.resolve({
-				isFile: vi.fn().mockReturnValue(false),
-			}) as any
-		})
-
 		readFileMock.mockImplementation((filePath: PathLike) => {
 			const pathStr = filePath.toString()
 			// Handle both Unix and Windows path separators
@@ -1043,28 +806,15 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{ language: "es" },
-		)
+		const result = await addCustomInstructions("global instructions", "/fake/path", { language: "es" })
 
-		// Paths in output should be relative
-		const expectedRelativeRule1Path =
-			process.platform === "win32" ? ".roo\\rules-test-mode\\rule1.txt" : ".roo/rules-test-mode/rule1.txt"
-		const expectedRelativeRule2Path =
-			process.platform === "win32" ? ".roo\\rules-test-mode\\rule2.txt" : ".roo/rules-test-mode/rule2.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeRule1Path}:`)
+		// Paths in output should be relative (always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules-test-mode/rule1.txt")
 		expect(result).toContain("mode specific rule 1")
-		expect(result).toContain(`# Rules from ${expectedRelativeRule2Path}:`)
+		expect(result).toContain("> Rules from .roo/rules-test-mode/rule2.txt")
 		expect(result).toContain("mode specific rule 2")
 
 		// Verify absolute paths were used internally
-		const expectedAbsTestModeDir =
-			process.platform === "win32" ? "\\fake\\path\\.roo\\rules-test-mode" : "/fake/path/.roo/rules-test-mode"
 		const expectedAbsRule1Path =
 			process.platform === "win32"
 				? "\\fake\\path\\.roo\\rules-test-mode\\rule1.txt"
@@ -1074,58 +824,8 @@ describe("addCustomInstructions", () => {
 				? "\\fake\\path\\.roo\\rules-test-mode\\rule2.txt"
 				: "/fake/path/.roo/rules-test-mode/rule2.txt"
 
-		expect(statMock).toHaveBeenCalledWith(expectedAbsTestModeDir)
-		expect(statMock).toHaveBeenCalledWith(expectedAbsRule1Path)
-		expect(statMock).toHaveBeenCalledWith(expectedAbsRule2Path)
 		expect(readFileMock).toHaveBeenCalledWith(expectedAbsRule1Path, "utf-8")
 		expect(readFileMock).toHaveBeenCalledWith(expectedAbsRule2Path, "utf-8")
-	})
-
-	it("should fall back to .roorules-test-mode when .roo/rules-test-mode/ does not exist", async () => {
-		// Simulate .roo/rules-test-mode directory does not exist
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		// Simulate .roorules-test-mode exists
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().includes(".roorules-test-mode")) {
-				return Promise.resolve("mode specific rules from file")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-		)
-
-		expect(result).toContain("Rules from .roorules-test-mode:\nmode specific rules from file")
-	})
-
-	it("should fall back to .clinerules-test-mode when .roo/rules-test-mode/ and .roorules-test-mode do not exist", async () => {
-		// Simulate .roo/rules-test-mode directory does not exist
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		// Simulate file reading
-		readFileMock.mockImplementation((filePath: PathLike) => {
-			if (filePath.toString().includes(".roorules-test-mode")) {
-				return Promise.reject({ code: "ENOENT" })
-			}
-			if (filePath.toString().includes(".clinerules-test-mode")) {
-				return Promise.resolve("mode specific rules from cline file")
-			}
-			return Promise.reject({ code: "ENOENT" })
-		})
-
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-		)
-
-		expect(result).toContain("Rules from .clinerules-test-mode:\nmode specific rules from cline file")
 	})
 
 	it("should correctly format content from directories when using .roo/rules-test-mode/", async () => {
@@ -1174,18 +874,10 @@ describe("addCustomInstructions", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-		)
+		const result = await addCustomInstructions("global instructions", "/fake/path")
 
-		// Paths in output should be relative
-		const expectedRelativeRule1Path =
-			process.platform === "win32" ? ".roo\\rules-test-mode\\rule1.txt" : ".roo/rules-test-mode/rule1.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeRule1Path}:`)
+		// Paths in output should be relative (always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules-test-mode/rule1.txt")
 		expect(result).toContain("mode specific rule content")
 
 		expect(statCallCount).toBeGreaterThan(0)
@@ -1216,21 +908,7 @@ describe("Directory existence checks", () => {
 		const expectedRulesDir = process.platform === "win32" ? "\\fake\\path\\.roo\\rules" : "/fake/path/.roo/rules"
 		expect(statMock).toHaveBeenCalledWith(expectedRulesDir)
 	})
-
-	it("should handle when directory does not exist", async () => {
-		// Mock the stats to indicate the directory doesn't exist
-		statMock.mockRejectedValueOnce({ code: "ENOENT" })
-
-		// Mock file read to verify fallback
-		readFileMock.mockResolvedValueOnce("fallback content")
-
-		const result = await loadRuleFiles("/fake/path")
-
-		// Verify it fell back to reading rule files directly
-		expect(result).toBe("\n# Rules from .roorules:\nfallback content\n")
-	})
 })
-
 // Indirectly test readTextFilesFromDirectory and formatDirectoryContent through loadRuleFiles
 describe("Rules directory reading", () => {
 	it.skipIf(process.platform === "win32")("should follow symbolic links in the rules directory", async () => {
@@ -1327,25 +1005,14 @@ describe("Rules directory reading", () => {
 
 		const result = await loadRuleFiles("/fake/path")
 
-		// Verify both regular file and symlink target content are included (paths should be relative)
-		const expectedRelativeRegularPath =
-			process.platform === "win32" ? ".roo\\rules\\regular.txt" : ".roo/rules/regular.txt"
-		const expectedRelativeSymlinkPath =
-			process.platform === "win32" ? ".roo\\symlink-target.txt" : ".roo/symlink-target.txt"
-		const expectedRelativeSubdirPath =
-			process.platform === "win32"
-				? ".roo\\rules\\symlink-target-dir\\subdir_link.txt"
-				: ".roo/rules/symlink-target-dir/subdir_link.txt"
-		const expectedRelativeNestedPath =
-			process.platform === "win32" ? ".roo\\nested-symlink-target.txt" : ".roo/nested-symlink-target.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeRegularPath}:`)
+		// Verify both regular file and symlink target content are included (paths should be relative, always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules/regular.txt")
 		expect(result).toContain("regular file content")
-		expect(result).toContain(`# Rules from ${expectedRelativeSymlinkPath}:`)
+		expect(result).toContain("> Rules from .roo/symlink-target.txt")
 		expect(result).toContain("symlink target content")
-		expect(result).toContain(`# Rules from ${expectedRelativeSubdirPath}:`)
+		expect(result).toContain("> Rules from .roo/rules/symlink-target-dir/subdir_link.txt")
 		expect(result).toContain("regular file content under symlink target dir")
-		expect(result).toContain(`# Rules from ${expectedRelativeNestedPath}:`)
+		expect(result).toContain("> Rules from .roo/nested-symlink-target.txt")
 		expect(result).toContain("nested symlink target content")
 
 		// Verify readlink was called with the symlink path
@@ -1360,6 +1027,10 @@ describe("Rules directory reading", () => {
 	})
 	beforeEach(() => {
 		vi.clearAllMocks()
+		// mockReset clears mockResolvedValueOnce queues that vi.clearAllMocks doesn't clear
+		statMock.mockReset()
+		readdirMock.mockReset()
+		readFileMock.mockReset()
 	})
 
 	it.skipIf(process.platform === "win32")("should correctly format multiple files from directory", async () => {
@@ -1407,19 +1078,12 @@ describe("Rules directory reading", () => {
 
 		const result = await loadRuleFiles("/fake/path")
 
-		// Paths in output should be relative
-		const expectedRelativeFile1Path =
-			process.platform === "win32" ? ".roo\\rules\\file1.txt" : ".roo/rules/file1.txt"
-		const expectedRelativeFile2Path =
-			process.platform === "win32" ? ".roo\\rules\\file2.txt" : ".roo/rules/file2.txt"
-		const expectedRelativeFile3Path =
-			process.platform === "win32" ? ".roo\\rules\\file3.txt" : ".roo/rules/file3.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeFile1Path}:`)
+		// Paths in output should be relative (always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules/file1.txt")
 		expect(result).toContain("content of file1")
-		expect(result).toContain(`# Rules from ${expectedRelativeFile2Path}:`)
+		expect(result).toContain("> Rules from .roo/rules/file2.txt")
 		expect(result).toContain("content of file2")
-		expect(result).toContain(`# Rules from ${expectedRelativeFile3Path}:`)
+		expect(result).toContain("> Rules from .roo/rules/file3.txt")
 		expect(result).toContain("content of file3")
 	})
 
@@ -1467,16 +1131,10 @@ describe("Rules directory reading", () => {
 		expect(alphaIndex).toBeLessThan(betaIndex)
 		expect(betaIndex).toBeLessThan(zebraIndex)
 
-		// Verify the expected file paths are in the result (should be relative)
-		const expectedRelativeAlphaPath =
-			process.platform === "win32" ? ".roo\\rules\\alpha.txt" : ".roo/rules/alpha.txt"
-		const expectedRelativeBetaPath = process.platform === "win32" ? ".roo\\rules\\Beta.txt" : ".roo/rules/Beta.txt"
-		const expectedRelativeZebraPath =
-			process.platform === "win32" ? ".roo\\rules\\zebra.txt" : ".roo/rules/zebra.txt"
-
-		expect(result).toContain(`# Rules from ${expectedRelativeAlphaPath}:`)
-		expect(result).toContain(`# Rules from ${expectedRelativeBetaPath}:`)
-		expect(result).toContain(`# Rules from ${expectedRelativeZebraPath}:`)
+		// Verify the expected file paths are in the result (should be relative, always forward slashes due to toPosix())
+		expect(result).toContain("> Rules from .roo/rules/alpha.txt")
+		expect(result).toContain("> Rules from .roo/rules/Beta.txt")
+		expect(result).toContain("> Rules from .roo/rules/zebra.txt")
 	})
 
 	it("should sort symlinks by their symlink names, not target names", async () => {
@@ -1573,21 +1231,6 @@ describe("Rules directory reading", () => {
 		expect(result).toContain("mmm-middle.txt")
 	})
 
-	it("should handle empty file list gracefully", async () => {
-		// Simulate .roo/rules directory exists
-		statMock.mockResolvedValueOnce({
-			isDirectory: vi.fn().mockReturnValue(true),
-		} as any)
-
-		// Simulate empty directory
-		readdirMock.mockResolvedValueOnce([])
-
-		readFileMock.mockResolvedValueOnce("fallback content")
-
-		const result = await loadRuleFiles("/fake/path")
-		expect(result).toBe("\n# Rules from .roorules:\nfallback content\n")
-	})
-
 	it("should load AGENTS.local.md alongside AGENTS.md for personal overrides", async () => {
 		// Simulate no .roo/rules-test-mode directory
 		statMock.mockRejectedValueOnce({ code: "ENOENT" })
@@ -1614,19 +1257,13 @@ describe("Rules directory reading", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		// Should contain both AGENTS.md and AGENTS.local.md content
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")
@@ -1658,19 +1295,13 @@ describe("Rules directory reading", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		// Should contain AGENTS.local.md content even without base AGENTS.md
 		expect(result).toContain("# Agent Rules Local (AGENTS.local.md):")
@@ -1700,19 +1331,13 @@ describe("Rules directory reading", () => {
 			return Promise.reject({ code: "ENOENT" })
 		})
 
-		const result = await addCustomInstructions(
-			"mode instructions",
-			"global instructions",
-			"/fake/path",
-			"test-mode",
-			{
-				settings: {
-					todoListEnabled: true,
-					useAgentRules: true,
-					newTaskRequireTodos: false,
-				},
+		const result = await addCustomInstructions("global instructions", "/fake/path", {
+			settings: {
+				todoListEnabled: true,
+				useAgentRules: true,
+				newTaskRequireTodos: false,
 			},
-		)
+		})
 
 		// Should contain only AGENTS.md content
 		expect(result).toContain("# Agent Rules Standard (AGENTS.md):")

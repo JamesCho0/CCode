@@ -1,4 +1,4 @@
-# JSON File Writing Must Be Atomic
+### JSON File Writing Must Be Atomic
 
 - You MUST use `safeWriteJson(filePath: string, data: any): Promise<void>` from `src/utils/safeWriteJson.ts` instead of `JSON.stringify` with file-write operations
 - `safeWriteJson` will create parent directories if necessary, so do not call `mkdir` prior to `safeWriteJson`

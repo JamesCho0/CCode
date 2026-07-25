@@ -245,7 +245,7 @@ describe("custom-instructions global .roo support", () => {
 				.mockResolvedValueOnce("") // .roorules legacy file (empty)
 				.mockResolvedValueOnce("") // .clinerules legacy file (empty)
 
-			const result = await addCustomInstructions("", "", mockCwd, mode)
+			const result = await addCustomInstructions("", mockCwd)
 
 			expect(result).toContain("# Rules from")
 			expect(result).toContain("global-mode.md:")
@@ -271,7 +271,7 @@ describe("custom-instructions global .roo support", () => {
 				.mockResolvedValueOnce("") // generic .roorules (empty)
 				.mockResolvedValueOnce("") // generic .clinerules (empty)
 
-			const result = await addCustomInstructions("", "", mockCwd, mode)
+			const result = await addCustomInstructions("", mockCwd)
 
 			expect(result).toContain("# Rules from .roorules-code:")
 			expect(result).toContain("legacy mode rule content")

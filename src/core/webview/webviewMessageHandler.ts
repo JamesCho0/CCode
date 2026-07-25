@@ -659,7 +659,10 @@ export const webviewMessageHandler = async (
 					let newValue = value
 
 					// DEBUG: Log each key-value pair type
-					console.log(`[DEBUG updateSettings] Key: ${key}, Value type: ${typeof value}, IsArray: ${Array.isArray(value)}, Value:`, JSON.stringify(value).slice(0, 200))
+					console.log(
+						`[DEBUG updateSettings] Key: ${key}, Value type: ${typeof value}, IsArray: ${Array.isArray(value)}, Value:`,
+						JSON.stringify(value).slice(0, 200),
+					)
 					if (key === "language") {
 						newValue = value ?? "en"
 						changeLanguage(newValue as Language)
@@ -767,10 +770,6 @@ export const webviewMessageHandler = async (
 			// handled via metadata; parent resumption occurs through
 			// reopenParentFromDelegation, not via finishSubTask.
 			await provider.clearTask()
-			await provider.postStateToWebview()
-			break
-		case "didShowAnnouncement":
-			await updateGlobalState("lastShownAnnouncementId", provider.latestAnnouncementId)
 			await provider.postStateToWebview()
 			break
 		case "selectImages":
@@ -2182,7 +2181,7 @@ export const webviewMessageHandler = async (
 			break
 		case "telemetrySetting": {
 			const telemetrySetting = message.text as TelemetrySetting
-			const previousSetting = getGlobalState("telemetrySetting") || "unset"
+			const previousSetting = getGlobalState("telemetrySetting") || "disabled"
 			const isOptedIn = telemetrySetting !== "disabled"
 			const wasPreviouslyOptedIn = previousSetting !== "disabled"
 

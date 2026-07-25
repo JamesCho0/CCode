@@ -11,8 +11,6 @@ import {
 	getDefaultModes,
 } from "@roo-code/types"
 
-import { addCustomInstructions } from "../core/prompts/sections/custom-instructions"
-
 import { TOOL_GROUPS, ALWAYS_AVAILABLE_TOOLS } from "./tools"
 
 export type Mode = string
@@ -44,7 +42,7 @@ export function getToolsForMode(groups: readonly GroupEntry[]): string[] {
 }
 
 // Main modes configuration as an ordered array, localized based on VSCode language
-export const modes = DEFAULT_MODES_ZH_CN
+export const modes: readonly ModeConfig[] = DEFAULT_MODES_ZH_CN
 
 // Export the default mode slug
 export const defaultModeSlug = modes[0].slug
@@ -110,7 +108,12 @@ export function findModeBySlug(slug: string, modes: readonly ModeConfig[] | unde
  * If no custom mode is found, the built-in mode is used with partial merging from promptComponent.
  * If neither is found, the default mode is used.
  */
-export function getModeSelection(mode: string, promptComponent?: PromptComponent, customModes?: ModeConfig[], language?: Language) {
+export function getModeSelection(
+	mode: string,
+	promptComponent?: PromptComponent,
+	customModes?: ModeConfig[],
+	language?: Language,
+) {
 	const customMode = findModeBySlug(mode, customModes)
 	const languageAwareModes = getDefaultModes(language)
 	const builtInMode = findModeBySlug(mode, languageAwareModes)
@@ -180,15 +183,14 @@ export async function getFullModeDetails(
 	modeSlug: string,
 	customModes?: ModeConfig[],
 	customModePrompts?: CustomModePrompts,
-	options?: {
-		cwd?: string
-		globalCustomInstructions?: string
-		language?: string
-	},
+	language?: string,
 ): Promise<ModeConfig> {
 	// First get the base mode config from custom modes or built-in modes
-	const languageAwareModes = getDefaultModes(options?.language as Language | undefined)
-	const baseMode = getModeBySlug(modeSlug, customModes) || languageAwareModes.find((m) => m.slug === modeSlug) || languageAwareModes[0]
+	const languageAwareModes: readonly ModeConfig[] = getDefaultModes(language as Language | undefined)
+	const baseMode =
+		getModeBySlug(modeSlug, customModes) ||
+		languageAwareModes.find((m: ModeConfig) => m.slug === modeSlug) ||
+		languageAwareModes[0]
 
 	// Check for any prompt component overrides
 	const promptComponent = customModePrompts?.[modeSlug]
@@ -198,25 +200,13 @@ export async function getFullModeDetails(
 	const baseWhenToUse = promptComponent?.whenToUse || baseMode.whenToUse || ""
 	const baseDescription = promptComponent?.description || baseMode.description || ""
 
-	// If we have cwd, load and combine all custom instructions
-	let fullCustomInstructions = baseCustomInstructions
-	if (options?.cwd) {
-		fullCustomInstructions = await addCustomInstructions(
-			baseCustomInstructions,
-			options.globalCustomInstructions || "",
-			options.cwd,
-			modeSlug,
-			{ language: options.language },
-		)
-	}
-
 	// Return mode with any overrides applied
 	return {
 		...baseMode,
 		roleDefinition: promptComponent?.roleDefinition || baseMode.roleDefinition,
 		whenToUse: baseWhenToUse,
 		description: baseDescription,
-		customInstructions: fullCustomInstructions,
+		customInstructions: baseCustomInstructions,
 	}
 }
 
@@ -231,7 +221,7 @@ export function getRoleDefinition(modeSlug: string, customModes?: ModeConfig[], 
 	if (customModes?.some((m) => m.slug === modeSlug)) {
 		return mode.roleDefinition
 	}
-	const defaultMode = getDefaultModes(language).find((m) => m.slug === modeSlug)
+	const defaultMode = getDefaultModes(language).find((m: ModeConfig) => m.slug === modeSlug)
 	return defaultMode?.roleDefinition || mode.roleDefinition || ""
 }
 
@@ -246,7 +236,7 @@ export function getDescription(modeSlug: string, customModes?: ModeConfig[], lan
 	if (customModes?.some((m) => m.slug === modeSlug)) {
 		return mode.description ?? ""
 	}
-	const defaultMode = getDefaultModes(language).find((m) => m.slug === modeSlug)
+	const defaultMode = getDefaultModes(language).find((m: ModeConfig) => m.slug === modeSlug)
 	return defaultMode?.description ?? mode.description ?? ""
 }
 
@@ -261,7 +251,7 @@ export function getWhenToUse(modeSlug: string, customModes?: ModeConfig[], langu
 	if (customModes?.some((m) => m.slug === modeSlug)) {
 		return mode.whenToUse ?? ""
 	}
-	const defaultMode = getDefaultModes(language).find((m) => m.slug === modeSlug)
+	const defaultMode = getDefaultModes(language).find((m: ModeConfig) => m.slug === modeSlug)
 	return defaultMode?.whenToUse ?? mode.whenToUse ?? ""
 }
 
@@ -276,6 +266,6 @@ export function getCustomInstructions(modeSlug: string, customModes?: ModeConfig
 	if (customModes?.some((m) => m.slug === modeSlug)) {
 		return mode.customInstructions ?? ""
 	}
-	const defaultMode = getDefaultModes(language).find((m) => m.slug === modeSlug)
+	const defaultMode = getDefaultModes(language).find((m: ModeConfig) => m.slug === modeSlug)
 	return defaultMode?.customInstructions ?? mode.customInstructions ?? ""
 }

@@ -4,7 +4,7 @@ import * as fs from "fs"
 import * as childProcess from "child_process"
 import * as readline from "readline"
 import { byLengthAsc, Fzf } from "fzf"
-import { getBinPath } from "../ripgrep"
+import { getRgPath } from "../ripgrep"
 import { Package } from "../../shared/package"
 
 export type FileResult = { path: string; type: "file" | "folder"; label?: string }
@@ -18,7 +18,7 @@ export async function executeRipgrep({
 	workspacePath: string
 	limit?: number
 }): Promise<FileResult[]> {
-	const rgPath = await getBinPath(vscode.env.appRoot)
+	const rgPath = await getRgPath(vscode.env.appRoot)
 
 	if (!rgPath) {
 		throw new Error(`ripgrep not found: ${rgPath}`)

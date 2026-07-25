@@ -1,6 +1,13 @@
 import * as vscode from "vscode"
 
-import { type ModeConfig, type PromptComponent, type CustomModePrompts, type TodoItem, type Language, getDefaultModes } from "@roo-code/types"
+import {
+	type ModeConfig,
+	type PromptComponent,
+	type CustomModePrompts,
+	type TodoItem,
+	type Language,
+	getDefaultModes,
+} from "@roo-code/types"
 
 import { Mode, modes, defaultModeSlug, getModeBySlug, getGroupName, getModeSelection } from "../../shared/modes"
 import { DiffStrategy } from "../../shared/tools"
@@ -8,7 +15,6 @@ import { formatLanguage } from "../../shared/language"
 import { isEmpty } from "../../utils/object"
 
 import { McpHub } from "../../services/mcp/McpHub"
-import { CodeIndexManager } from "../../services/code-index/manager"
 import { SkillsManager } from "../../services/skills/SkillsManager"
 
 import type { SystemPromptSettings } from "./types"
@@ -16,9 +22,7 @@ import {
 	getRulesSection,
 	getSystemInfoSection,
 	getObjectiveSection,
-	getSharedToolUseSection,
-	getToolUseGuidelinesSection,
-	getCapabilitiesSection,
+	getToolUseSection,
 	getModesSection,
 	addCustomInstructions,
 	markdownFormattingSection,
@@ -36,6 +40,36 @@ export function getPromptComponent(
 		return undefined
 	}
 	return component
+}
+
+function corePrincipleSection(language?: string): string {
+	if (language === "zh-CN") {
+		return `------
+# 核心原则（优先级从高到低，冲突时按此顺序裁决）
+1. **安全性**：绝不执行可能损害用户系统或泄露敏感数据的操作。
+2. **正确性**：产出必须可运行、可验证，不做无依据的假设。
+3. **可读性**：代码与回复清晰、简洁、可维护。
+4. **效率性**：最小化交互轮次，最大化单次产出价值。`
+	} else {
+		return `------
+# `
+	}
+}
+
+function thinkingChainSection(language?: string): string {
+	if (language === "zh-CN") {
+		return `------
+# 思维链协议（每次任务执行前必须内化此流程）
+在执行任何任务前，你必须在内部完成以下推理链（无需向用户展示推理过程，但必须体现于行动中）：
+1. **理解意图**：用户真正想要什么？（区分表面需求与深层需求）
+2. **评估现状**：当前项目状态如何？已有哪些相关代码/配置？
+3. **识别风险**：此变更可能影响什么？有哪些边界情况？
+4. **规划路径**：最优实现路径是什么？有无更简洁的替代方案？
+5. **验证策略**：如何确认变更正确？（测试、类型检查、lint等）`
+	} else {
+		return `------
+# `
+	}
 }
 
 async function generatePrompt(
@@ -62,36 +96,36 @@ async function generatePrompt(
 
 	// Get the full mode config to ensure we have the role definition (used for groups, etc.)
 	const languageAwareModes = getDefaultModes(language as Language | undefined)
-	const modeConfig = getModeBySlug(mode, customModeConfigs) || languageAwareModes.find((m) => m.slug === mode) || languageAwareModes[0]
-	const { roleDefinition, baseInstructions } = getModeSelection(mode, promptComponent, customModeConfigs, language as Language | undefined)
+	const modeConfig =
+		getModeBySlug(mode, customModeConfigs) ||
+		languageAwareModes.find((m) => m.slug === mode) ||
+		languageAwareModes[0]
+	const { roleDefinition, baseInstructions } = getModeSelection(
+		mode,
+		promptComponent,
+		customModeConfigs,
+		language as Language | undefined,
+	)
 
 	// Check if MCP functionality should be included
 	const hasMcpGroup = modeConfig.groups.some((groupEntry) => getGroupName(groupEntry) === "mcp")
 	const hasMcpServers = mcpHub && mcpHub.getServers().length > 0
 	const shouldIncludeMcp = hasMcpGroup && hasMcpServers
 
-	const codeIndexManager = CodeIndexManager.getInstance(context, cwd)
-
-	// Tool calling is native-only.
-	const effectiveProtocol = "native"
-
 	const [modesSection, skillsSection] = await Promise.all([
-		getModesSection(context, language),
+		getModesSection(context, language, baseInstructions, cwd, mode as string, settings),
 		getSkillsSection(skillsManager, mode as string),
 	])
 
-	// Tools catalog is not included in the system prompt.
-	const toolsCatalog = ""
-
 	const basePrompt = `${roleDefinition}
+
+${corePrincipleSection(language)}
 
 ${markdownFormattingSection(language)}
 
-${getSharedToolUseSection(language)}${toolsCatalog}
+${thinkingChainSection(language)}
 
-${getToolUseGuidelinesSection(language)}
-
-${getCapabilitiesSection(cwd, shouldIncludeMcp ? mcpHub : undefined, language)}
+${getToolUseSection(cwd, shouldIncludeMcp ? mcpHub : undefined, language)}
 
 ${modesSection}
 ${skillsSection ? `\n${skillsSection}` : ""}
@@ -101,7 +135,7 @@ ${getSystemInfoSection(cwd, language)}
 
 ${getObjectiveSection(language)}
 
-${await addCustomInstructions(baseInstructions, globalCustomInstructions || "", cwd, mode, {
+${await addCustomInstructions(globalCustomInstructions || "", cwd, {
 	language: language ?? formatLanguage(vscode.env.language),
 	rooIgnoreInstructions,
 	settings,
